@@ -1,0 +1,1 @@
+{"message":"Client has not been created. Please connect using GET /api/connect/:hostname? before making requests to Motion Master."}

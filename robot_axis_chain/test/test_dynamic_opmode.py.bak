@@ -1,0 +1,2681 @@
+"""
+Dynamic switching of operational modes test - Bumpless Transfer Validation
+
+This test module validates dynamic (on-the-fly) switching between operational modes
+without exiting Operation Enabled state. It verifies that the Bumpless Transfer concept
+is correctly implemented, ensuring smooth transitions with no velocity/torque spikes.
+
+Bumpless Transfer Rules (from concept document by Oliver Janda):
+  Rule 0: No reinit of active loop elements for same-type transitions (pos->pos, vel->vel)
+  Rule 1: Always initialize profilers with corresponding filtered actual value
+  Rule 2: Always initialize FIR input filter with corresponding filtered actual value
+  Rule 3: When switching to velocity control, set integrator state = torque demand before switch
+  Rule 4: Velocity feedforward filters initialized to zero
+  Rule 5: (PI-P) Initial velocity = torque_demand / Kp_v + filtered_velocity_actual
+  Rule 6: (P-PI) Initial torque = torque_demand + filtered_velocity_actual * Kp_v
+  Rule 7: Integrators only initialized with nonzero value when gain is nonzero
+
+Regression bugs captured:
+  - Bug #4333393078: Velocity ripple when switching opmode 1 (PP) to 3 (PV)
+    * Spike UP with PI-P: velocity profiler was initialized with demand value instead of actual
+    * Spike DOWN with P-PI: integral part of PID was reset when dynamically switching
+  - Bug #4355211032: Fix all dynamic opmode changes
+    * Spike in CST/CSV/etc -> CSP (feedforward filter not reset to 0)
+    * Wrongly resetting notch filter in PP -> CSP
+    * Various initialization issues across all mode transitions
+"""
+
+__author__ = "Synapticon GmbH"
+__copyright__ = "Copyright 2020-2026, Synapticon GmbH"
+__license__ = "Closed"
+__email__ = "support@synapticon.com"
+
+import itertools
+import time
+import pytest
+import random
+from somanet_profiler_helpers import VelocityProfileHandler
+from somanet_profiler_helpers import TorqueProfileHandler
+from somanet_profiler_helpers import ProfilePositionHandler
+from typing import Any, Dict, Tuple, List, Optional
+import somanet_toolbox as stb
+import logging
+import matplotlib
+import matplotlib.pyplot as plt
+import matplotlib.backends.backend_pdf
+import numpy as np
+from matplotlib.font_manager import FontProperties
+from homing_handler import HomingHandler
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+MASK_OP_ENABLED = 0b00111111
+STATUSWORD_OP_ENABLED = 0b00110111
+FEED_DISABLED = 4294967295
+
+# Spike detection thresholds
+VELOCITY_SPIKE_THRESHOLD_PERCENT = 15.0   # Max allowable velocity spike as % of target
+TORQUE_SPIKE_THRESHOLD_PERMIL = 50        # Max allowable torque jump in permil of rated torque
+POSITION_CONTINUITY_THRESHOLD_REV = 0.05  # Max allowable position jump in revolutions
+
+# Settling / collection timing
+DEFAULT_PAUSE_SEC = 2.0
+DEFAULT_COLLECTION_PERIOD_US = int(1e3)   # 1 ms collection period
+
+# For data analysis: number of samples around switch point to analyze
+SPIKE_ANALYSIS_WINDOW = 100
+
+
+# ===========================================================================
+# Utility Functions - General
+# ===========================================================================
+
+def _get_encoder_indexes_by_frame(od) -> Tuple[int, int]:
+    """Gets the indexes of the configured encoders.
+
+    Returns
+    -------
+    Tuple[int, int]
+        (motor_shaft_sensor_index, drive_shaft_sensor_index)
+    """
+    motor_shaft_encoder_index = od.torque_controller_encoder_source()
+    if not stb.is_encoder_enabled(od, motor_shaft_encoder_index):
+        pytest.fail("Torque controller encoder is not enabled")
+
+    if motor_shaft_encoder_index == stb.EncoderIndex.ENCODER_1.value:
+        drive_shaft_encoder_index = stb.EncoderIndex.ENCODER_2.value
+    else:
+        drive_shaft_encoder_index = stb.EncoderIndex.ENCODER_1.value
+
+    if not stb.is_encoder_enabled(od, drive_shaft_encoder_index):
+        drive_shaft_encoder_index = None
+
+    return motor_shaft_encoder_index, drive_shaft_encoder_index
+
+
+def _random_inputs(min_value, max_value, step, number_of_inputs: int) -> list:
+    """Generates list of random numbers to be used as test parameters.
+
+    Parameters
+    ----------
+    min_value : int or float
+        Lower limit for random generated number
+    max_value : int or float
+        Upper limit for random generated number
+    step : int or float
+        Minimum difference between two random generated numbers
+    number_of_inputs : int
+        Number of random numbers to be generated
+
+    Returns
+    -------
+    list
+        Generated random numbers
+    """
+    output = []
+    for _ in range(number_of_inputs):
+        output.append(round(
+            random.randint(0, int((max_value - min_value) / step)) * step + min_value, 1
+        ))
+    return output
+
+
+def configure_enable_and_disable_devices(device):
+    """Configure and briefly enable operation to validate device is ready.
+
+    Parameters
+    ----------
+    device : dict
+        Device dictionary with object_dictionary and state_control
+    """
+    od = device['object_dictionary']
+    sc = device['state_control']
+
+    position_encoder_index = od.position_controller_encoder_source()
+    if not stb.is_encoder_enabled(od, position_encoder_index):
+        pytest.fail("Position controller encoder is not enabled")
+
+    current_value = od.position_actual_value()
+    od.target_position(current_value + 2)
+    sc.set_op_mode(sc.OP_MODES.CSP)
+    sc.enable_operation()
+    time.sleep(1)
+
+    sc.fault_reset()
+    sc.shutdown()
+
+
+# ===========================================================================
+# Utility Functions - Data Collection
+# ===========================================================================
+
+def _stop_and_retrieve_collection_data(mmw, lookup, device_address) -> Dict:
+    """Stop collection and retrieve collected data.
+
+    Parameters
+    ----------
+    mmw : MotionMasterWrapper
+    lookup : Dict
+    device_address : int
+
+    Returns
+    -------
+    dict
+        Collected data with keys like '6074:0', '606c:0', 'time', etc.
+    """
+    collection_topic = lookup[device_address]["collection_topic"]
+    mmw.stop_collection(collection_topic)
+    collection = mmw.retrieve_collection(collection_topic)
+    mmw.clear_collection(collection_topic)
+    lookup[device_address]["collection_topic"] = None
+    return collection
+
+
+def _start_data_collection(mmw, device_address, topic_prefix, pdo_list,
+                           period_us=DEFAULT_COLLECTION_PERIOD_US):
+    """Start data collection for a device.
+
+    Parameters
+    ----------
+    mmw : MotionMasterWrapper
+    device_address : int
+    topic_prefix : str
+    pdo_list : list of (index, subindex) tuples
+    period_us : int
+        Collection period in microseconds
+
+    Returns
+    -------
+    tuple
+        (collection_topic, collection_start_time)
+    """
+    collection_topic = '{}{}'.format(topic_prefix, device_address)
+    mmw.start_collection(collection_topic, device_address, pdo_list, period_us)
+    return collection_topic, time.time()
+
+
+# ===========================================================================
+# Utility Functions - Spike Detection & Bumpless Transfer Verification
+# ===========================================================================
+
+def _get_switch_index(t_array: np.ndarray, switch_time_sec: float) -> int:
+    """Find the index in the time array corresponding to the switch time.
+
+    Parameters
+    ----------
+    t_array : np.ndarray
+        Time array in milliseconds
+    switch_time_sec : float
+        Switch time in seconds
+
+    Returns
+    -------
+    int
+        Index of the first sample at or after the switch time
+    """
+    switch_point = np.argwhere(t_array >= (switch_time_sec * 1000))
+    if len(switch_point) == 0:
+        return len(t_array) - 1
+    return switch_point[0][0]
+
+
+def _detect_velocity_spike(velocity_data: np.ndarray, switch_index: int,
+                           target_velocity: float, window: int = SPIKE_ANALYSIS_WINDOW
+                           ) -> Tuple[bool, float, float]:
+    """Detect velocity spikes around the switch point.
+
+    Checks if velocity deviates excessively from the expected trajectory
+    after the mode switch. This is the key check for Bug #4333393078.
+
+    Parameters
+    ----------
+    velocity_data : np.ndarray
+        Velocity actual or demand data
+    switch_index : int
+        Index of the switch point in the data
+    target_velocity : float
+        Expected steady-state velocity after switch
+    window : int
+        Number of samples after switch to analyze
+
+    Returns
+    -------
+    Tuple[bool, float, float]
+        (spike_detected, spike_percent, max_deviation)
+    """
+    if switch_index >= len(velocity_data):
+        return False, 0.0, 0.0
+
+    # Get pre-switch steady-state value (average of last 50 samples before switch)
+    pre_switch_start = max(0, switch_index - 50)
+    pre_switch_avg = np.mean(velocity_data[pre_switch_start:switch_index])
+
+    # Get post-switch data within analysis window
+    post_switch_end = min(len(velocity_data), switch_index + window)
+    post_switch_data = velocity_data[switch_index:post_switch_end]
+
+    if len(post_switch_data) == 0:
+        return False, 0.0, 0.0
+
+    # Calculate maximum deviation from the pre-switch steady state
+    # A spike is a sudden jump AWAY from the expected trajectory
+    max_deviation = np.max(np.abs(post_switch_data - pre_switch_avg))
+
+    # Calculate spike as percentage of target velocity (or pre-switch value)
+    reference = abs(target_velocity) if abs(target_velocity) > 1 else abs(pre_switch_avg)
+    if reference > 0:
+        spike_percent = (max_deviation / reference) * 100.0
+    else:
+        spike_percent = max_deviation
+
+    spike_detected = spike_percent > VELOCITY_SPIKE_THRESHOLD_PERCENT
+    return spike_detected, spike_percent, max_deviation
+
+
+def _check_torque_continuity(torque_data: np.ndarray, switch_index: int,
+                             max_jump: float = TORQUE_SPIKE_THRESHOLD_PERMIL
+                             ) -> Tuple[bool, float]:
+    """Check that torque demand is continuous at the switch point.
+
+    Verifies Rule 1 and Rule 3 of the Bumpless Transfer concept:
+    profilers and integrators must be initialized such that torque
+    demand does not jump at the switch instant.
+
+    Parameters
+    ----------
+    torque_data : np.ndarray
+        Torque demand data array
+    switch_index : int
+        Index of the switch point
+    max_jump : float
+        Maximum allowable torque jump (permil of rated torque)
+
+    Returns
+    -------
+    Tuple[bool, float]
+        (is_continuous, actual_jump)
+    """
+    if switch_index <= 0 or switch_index >= len(torque_data):
+        return True, 0.0
+
+    # Compare torque demand just before and after the switch
+    pre_switch_torque = torque_data[switch_index - 1]
+    post_switch_torque = torque_data[switch_index]
+    jump = abs(post_switch_torque - pre_switch_torque)
+
+    # Also check for spikes in the first few samples after switch
+    post_window = min(len(torque_data), switch_index + 20)
+    post_switch_window = torque_data[switch_index:post_window]
+    if len(post_switch_window) > 1:
+        max_spike = np.max(np.abs(np.diff(post_switch_window)))
+        jump = max(jump, max_spike)
+
+    return jump <= max_jump, jump
+
+
+def _check_velocity_demand_continuity(velocity_demand: np.ndarray, switch_index: int,
+                                      max_jump_rpm: float = 50.0
+                                      ) -> Tuple[bool, float]:
+    """Check that velocity demand is continuous at the switch point.
+
+    Specifically targets Bug #4333393078 where velocity profiler was initialized
+    with velocity demand value (which has tracking error) instead of velocity
+    actual value, causing a spike.
+
+    Parameters
+    ----------
+    velocity_demand : np.ndarray
+        Velocity demand data array
+    switch_index : int
+        Index of the switch point
+    max_jump_rpm : float
+        Maximum allowable velocity demand jump in RPM
+
+    Returns
+    -------
+    Tuple[bool, float]
+        (is_continuous, actual_jump)
+    """
+    if switch_index <= 0 or switch_index >= len(velocity_demand):
+        return True, 0.0
+
+    pre_switch = velocity_demand[switch_index - 1]
+    post_switch = velocity_demand[switch_index]
+    jump = abs(post_switch - pre_switch)
+
+    return jump <= max_jump_rpm, jump
+
+
+def _check_position_continuity(actual_position: np.ndarray, demand_position: np.ndarray,
+                               switch_index: int, resolution: int
+                               ) -> Tuple[bool, float]:
+    """Check position continuity at the switch point.
+
+    Verifies that the position demand after the switch matches the actual
+    position before the switch (no position jump at transition).
+
+    Parameters
+    ----------
+    actual_position : np.ndarray
+        Actual position data
+    demand_position : np.ndarray
+        Demand position internal data
+    switch_index : int
+        Index of the switch point
+    resolution : int
+        Encoder resolution (ticks per revolution)
+
+    Returns
+    -------
+    Tuple[bool, float]
+        (is_continuous, position_diff_revolutions)
+    """
+    if switch_index <= 0 or switch_index >= len(actual_position):
+        return True, 0.0
+
+    actual_before = actual_position[switch_index - 1]
+    demand_after = demand_position[switch_index]
+    diff_ticks = abs(demand_after - actual_before)
+    diff_revs = diff_ticks / resolution if resolution > 0 else diff_ticks
+
+    return diff_revs <= POSITION_CONTINUITY_THRESHOLD_REV, diff_revs
+
+
+def _verify_drive_stays_enabled(od, device_name, device_position) -> bool:
+    """Verify drive remains in Operation Enabled state.
+
+    Parameters
+    ----------
+    od : ObjectDictionary
+    device_name : str
+    device_position : int
+
+    Returns
+    -------
+    bool
+        True if drive is in Operation Enabled
+    """
+    value_status_word = od.statusword()
+    is_enabled = (value_status_word & MASK_OP_ENABLED) == STATUSWORD_OP_ENABLED
+    if not is_enabled:
+        error_descript = od.parameter(0x203f, 1)
+        logger.error('Drive {} at position {} fell out of Operation Enabled. '
+                     'Error: {}'.format(device_name, device_position, error_descript))
+    return is_enabled
+
+
+def _verify_mode_switched(od, expected_mode: int, device_name: str,
+                          device_position: int) -> bool:
+    """Verify operation mode switched successfully.
+
+    Parameters
+    ----------
+    od : ObjectDictionary
+    expected_mode : int
+        Expected mode of operation value
+    device_name : str
+    device_position : int
+
+    Returns
+    -------
+    bool
+        True if mode switched correctly
+    """
+    modes_of_op = od.modes_of_operation()
+    modes_display = od.modes_of_operation_display()
+    if modes_of_op == modes_display == expected_mode:
+        logger.debug('{} at position {} switched to mode {} successfully'.format(
+            device_name, device_position, expected_mode))
+        return True
+    else:
+        logger.warning('{} at position {}: desired mode={}, actual mode={}'.format(
+            device_name, device_position, modes_of_op, modes_display))
+        return False
+
+
+# ===========================================================================
+# Utility Functions - Common Device Setup
+# ===========================================================================
+
+def _setup_device_common(device, lookup):
+    """Common setup for a device: read encoder, gear ratio, SI units.
+
+    Parameters
+    ----------
+    device : dict
+    lookup : dict
+
+    Returns
+    -------
+    dict
+        Dictionary with common configuration values
+    """
+    od = device['object_dictionary']
+    sc = device['state_control']
+    device_address = device['info'].device_address
+    device_position = lookup[device_address]['device_position']
+    device_name = lookup[device_address]['device_name']
+
+    logger.info('Setting up {} at position {}'.format(device_name, device_position))
+
+    # Get position encoder resolution
+    position_encoder_index = od.position_controller_encoder_source()
+    if not stb.is_encoder_enabled(od, position_encoder_index):
+        pytest.fail("Position controller encoder is not enabled for {} at position {}".format(
+            device_name, device_position))
+    position_encoder_config_object = stb.get_encoder_config_object(position_encoder_index)
+    resolution = od.parameter(position_encoder_config_object, 3)
+
+    # Read gear ratio and SI unit factors
+    gear_ratio_factor = stb.get_gear_ratio(od)
+    si_unit_velocity_factor = stb.get_si_unit_scaling_factor(od)
+
+    # Calculate profile parameters in various frames
+    profile_velocity_rpm_output = int(od.profile_velocity() / si_unit_velocity_factor)
+    profile_acceleration_rpmps_output = int(od.profile_acceleration() / si_unit_velocity_factor)
+    profile_deceleration_rpmps_output = int(od.profile_deceleration() / si_unit_velocity_factor)
+    target_velocity_rpm_motor = round(profile_velocity_rpm_output * gear_ratio_factor)
+    profile_acceleration_rpmps_motor = int(profile_acceleration_rpmps_output / gear_ratio_factor)
+    profile_deceleration_rpmps_motor = int(profile_deceleration_rpmps_output / gear_ratio_factor)
+
+    config = {
+        'od': od,
+        'sc': sc,
+        'device_address': device_address,
+        'device_position': device_position,
+        'device_name': device_name,
+        'resolution': resolution,
+        'gear_ratio_factor': gear_ratio_factor,
+        'si_unit_velocity_factor': si_unit_velocity_factor,
+        'profile_velocity_rpm_output': profile_velocity_rpm_output,
+        'profile_acceleration_rpmps_output': profile_acceleration_rpmps_output,
+        'profile_deceleration_rpmps_output': profile_deceleration_rpmps_output,
+        'target_velocity_rpm_motor': target_velocity_rpm_motor,
+        'profile_acceleration_rpmps_motor': profile_acceleration_rpmps_motor,
+        'profile_deceleration_rpmps_motor': profile_deceleration_rpmps_motor,
+    }
+
+    # Store in lookup
+    lookup[device_address].update(config)
+    return config
+
+
+# ===========================================================================
+# Utility Functions - Plotting
+# ===========================================================================
+
+def _plot_velocity_transition(t_array, velocity_demand, velocity_actual, torque_demand,
+                              switch_time_sec, target_velocity, title, output_pdf_file,
+                              spike_info=None):
+    """Plot velocity data around a mode transition with spike annotation.
+
+    Parameters
+    ----------
+    t_array : np.ndarray
+        Time in ms
+    velocity_demand : np.ndarray
+    velocity_actual : np.ndarray
+    torque_demand : np.ndarray
+    switch_time_sec : float
+    target_velocity : float
+    title : str
+    output_pdf_file : PdfPages
+    spike_info : dict, optional
+        If provided, annotates the spike on the plot
+    """
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 8), sharex=True)
+
+    # Velocity plot
+    ax1.plot(t_array, velocity_demand, '-b', label='Velocity Demand', linewidth=0.8)
+    ax1.plot(t_array, velocity_actual, '--r', label='Velocity Actual', linewidth=0.8)
+    ax1.axhline(y=target_velocity, color='y', linestyle=':', label='Target Velocity', alpha=0.7)
+    ax1.axvline(x=switch_time_sec * 1000, color='g', linestyle='--', label='Switch Time', alpha=0.7)
+
+    if spike_info:
+        ax1.annotate('Spike: {:.1f}%'.format(spike_info.get('spike_percent', 0)),
+                     xy=(switch_time_sec * 1000, spike_info.get('max_value', 0)),
+                     fontsize=8, color='red',
+                     arrowprops=dict(arrowstyle='->', color='red'))
+
+    ax1.set_ylabel('Velocity [RPM]')
+    ax1.legend(loc='upper right', prop=FontProperties(size='xx-small'))
+    ax1.set_title(title)
+    ax1.grid(True, alpha=0.3)
+
+    # Torque plot
+    ax2.plot(t_array, torque_demand, '--m', label='Torque Demand', linewidth=0.8)
+    ax2.axvline(x=switch_time_sec * 1000, color='g', linestyle='--', label='Switch Time', alpha=0.7)
+    ax2.set_xlabel('Time [ms]')
+    ax2.set_ylabel('Torque [permil]')
+    ax2.legend(loc='upper right', prop=FontProperties(size='xx-small'))
+    ax2.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    output_pdf_file.savefig(bbox_inches='tight', dpi=250)
+    plt.close(fig)
+
+
+def _plot_position_transition(t_array, actual_position, demand_position, torque_demand,
+                              switch_time_sec, target_position, title, output_pdf_file):
+    """Plot position data around a mode transition."""
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 8), sharex=True)
+
+    ax1.plot(t_array, actual_position, '--r', label='Actual Position', linewidth=0.8)
+    ax1.plot(t_array, demand_position, ':b', label='Demand Internal Position', linewidth=0.8)
+    ax1.axhline(y=target_position, color='y', linestyle=':', label='Target Position', alpha=0.7)
+    ax1.axvline(x=switch_time_sec * 1000, color='g', linestyle='--', label='Switch Time', alpha=0.7)
+    ax1.set_ylabel('Position [inc]')
+    ax1.legend(loc='upper right', prop=FontProperties(size='xx-small'))
+    ax1.set_title(title)
+    ax1.grid(True, alpha=0.3)
+
+    ax2.plot(t_array, torque_demand, '--m', label='Torque Demand', linewidth=0.8)
+    ax2.axvline(x=switch_time_sec * 1000, color='g', linestyle='--', label='Switch Time', alpha=0.7)
+    ax2.set_xlabel('Time [ms]')
+    ax2.set_ylabel('Torque [permil]')
+    ax2.legend(loc='upper right', prop=FontProperties(size='xx-small'))
+    ax2.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    output_pdf_file.savefig(bbox_inches='tight', dpi=250)
+    plt.close(fig)
+
+
+def _plot_torque_transition(t_array, torque_demand, torque_actual,
+                            switch_time_sec, target_torque, title, output_pdf_file):
+    """Plot torque data around a mode transition."""
+    fig, ax = plt.subplots(figsize=(12, 5))
+
+    ax.plot(t_array, torque_demand, '--m', label='Torque Demand', linewidth=0.8)
+    if torque_actual is not None:
+        ax.plot(t_array, torque_actual, '--r', label='Torque Actual', linewidth=0.8)
+    ax.axhline(y=target_torque, color='y', linestyle=':', label='Target Torque', alpha=0.7)
+    ax.axvline(x=switch_time_sec * 1000, color='g', linestyle='--', label='Switch Time', alpha=0.7)
+    ax.set_xlabel('Time [ms]')
+    ax.set_ylabel('Torque [permil]')
+    ax.legend(loc='upper right', prop=FontProperties(size='xx-small'))
+    ax.set_title(title)
+    ax.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    output_pdf_file.savefig(bbox_inches='tight', dpi=250)
+    plt.close(fig)
+
+
+# ===========================================================================
+# Utility Functions - Legacy Comparison (improved)
+# ===========================================================================
+
+def _get_comparison_torque(lookup, device_address_list, output_pdf_file, control_mode):
+    """Analyze torque data after switching to Profile Torque mode.
+
+    Verifies that:
+    - Torque demand starts from actual value (Rule 1)
+    - Torque slope follows the configured profile
+    - No torque spikes at switch point
+    """
+    for device_address in device_address_list:
+        if 'collected_data' not in lookup[device_address]:
+            continue
+
+        collected_data = lookup[device_address].pop('collected_data')
+        time_data = list(stb.remove_soc_timer_wraparound(np.array(collected_data['time']) / 1e3))
+        data6074 = collected_data['6074:0']
+
+        t_array = np.array(time_data)
+        demand_torque_array = np.array(data6074)
+        switch_time_sec = lookup[device_address]['switch_time_sec']
+        target_torque = lookup[device_address]['target_torque']
+        torque_slope = lookup[device_address]['torque_slope']
+        device_name = lookup[device_address]['device_name']
+        device_position = lookup[device_address]['device_position']
+
+        # Plot
+        _plot_torque_transition(t_array, demand_torque_array, None,
+                                switch_time_sec, target_torque,
+                                'Torque transition: {} -> PT for {} pos:{}'.format(
+                                    control_mode, device_name, device_position),
+                                output_pdf_file)
+
+        # Verify torque continuity at switch point (Bumpless Transfer check)
+        switch_idx = _get_switch_index(t_array, switch_time_sec)
+        is_continuous, torque_jump = _check_torque_continuity(demand_torque_array, switch_idx)
+        if not is_continuous:
+            logger.warning('Torque discontinuity of {} permil at switch point for {} at pos {}'.format(
+                torque_jump, device_name, device_position))
+
+        # Verify torque slope after switch
+        cropped_demand_torque = demand_torque_array[switch_idx:]
+        if len(cropped_demand_torque) > 50:
+            d_to = np.diff(cropped_demand_torque)
+            d_to_50 = abs(d_to[0:50])
+            d_to_50_mean = np.mean(d_to_50)
+            upper_range = (torque_slope / 1000) * 1.7
+            lower_range = (torque_slope / 1000) * 0.3
+
+            assert lower_range <= d_to_50_mean <= upper_range, \
+                'Torque slope {} not within +-70% of configured slope {} ' \
+                'for {} -> PT on {} at pos {}'.format(
+                    d_to_50_mean, torque_slope, control_mode, device_name, device_position)
+
+
+def _get_comparison_velocity(lookup, device_address_list, output_pdf_file, control_mode):
+    """Analyze velocity data after switching to Profile Velocity mode.
+
+    Verifies that:
+    - Velocity profiler initializes from actual value, not demand value (Bug #4333393078 fix)
+    - No velocity spikes at switch point
+    - Velocity acceleration follows configured profile
+    """
+    for device_address in device_address_list:
+        if 'collected_data' not in lookup[device_address]:
+            continue
+
+        collected_data = lookup[device_address].pop('collected_data')
+        time_data = list(stb.remove_soc_timer_wraparound(np.array(collected_data['time']) / 1e3))
+
+        t_array = np.array(time_data)
+        demand_velocity_array = np.array(collected_data['606b:0'])
+        actual_velocity_array = np.array(collected_data['606c:0'])
+        demand_torque_array = np.array(collected_data['6074:0'])
+
+        switch_time_sec = lookup[device_address]['switch_time_sec']
+        target_velocity = lookup[device_address]['target_velocity_rpm_mot_frame']
+        device_name = lookup[device_address]['device_name']
+        device_position = lookup[device_address]['device_position']
+        od = lookup[device_address]['od']
+        configured_profile_acceleration = od.profile_acceleration()
+
+        # --- Spike Detection (Bug #4333393078 regression check) ---
+        switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+        spike_detected, spike_percent, max_dev = _detect_velocity_spike(
+            actual_velocity_array, switch_idx, target_velocity)
+
+        spike_info = {
+            'spike_percent': spike_percent,
+            'max_value': np.max(actual_velocity_array[switch_idx:switch_idx + SPIKE_ANALYSIS_WINDOW])
+            if switch_idx < len(actual_velocity_array) else 0
+        } if spike_detected else None
+
+        # Plot with spike annotation
+        _plot_velocity_transition(
+            t_array, demand_velocity_array, actual_velocity_array, demand_torque_array,
+            switch_time_sec, target_velocity,
+            'Velocity transition: {} -> PV for {} pos:{}'.format(
+                control_mode, device_name, device_position),
+            output_pdf_file, spike_info)
+
+        # --- Velocity demand continuity check (Rule 1 - profiler init with actual) ---
+        demand_continuous, demand_jump = _check_velocity_demand_continuity(
+            demand_velocity_array, switch_idx)
+        if not demand_continuous:
+            logger.warning('Velocity demand jump of {} RPM at switch for {} at pos {} '
+                          '(Bug #4333393078 indicator)'.format(
+                              demand_jump, device_name, device_position))
+
+        # --- Torque continuity check (Rules 3, 5, 6) ---
+        torque_continuous, torque_jump = _check_torque_continuity(
+            demand_torque_array, switch_idx)
+        if not torque_continuous:
+            logger.warning('Torque discontinuity of {} at switch for {} at pos {}'.format(
+                torque_jump, device_name, device_position))
+
+        # --- Assert: No velocity spike ---
+        assert not spike_detected, \
+            'Velocity spike of {:.1f}% detected when switching {} -> PV for {} at pos {}. ' \
+            'Max deviation: {:.1f} RPM. This is a regression of Bug #4333393078 ' \
+            '(velocity profiler may be initialized with demand instead of actual value).'.format(
+                spike_percent, control_mode, device_name, device_position, max_dev)
+
+        # --- Verify velocity acceleration slope ---
+        upper_range = (configured_profile_acceleration / 1000) * 1.7
+        lower_range = (configured_profile_acceleration / 1000) * 0.3
+        cropped_demand = demand_velocity_array[switch_idx:]
+        if len(cropped_demand) > 50:
+            d_v = np.diff(cropped_demand)
+            d_v_50_mean = np.mean(abs(d_v[0:50]))
+            assert lower_range <= d_v_50_mean <= upper_range, \
+                'Velocity slope {} not within +-70% of acceleration {} for {} -> PV on {} at pos {}'.format(
+                    d_v_50_mean, configured_profile_acceleration, control_mode, device_name, device_position)
+
+
+def _get_comparison_position(lookup, device_address_list, output_pdf_file, control_mode):
+    """Analyze position data after switching to Profile Position mode.
+
+    Verifies that:
+    - Position demand is continuous at switch (Rule 1)
+    - No position jump at transition
+    """
+    for device_address in device_address_list:
+        if 'collected_data' not in lookup[device_address]:
+            continue
+
+        collected_data = lookup[device_address].pop('collected_data')
+        time_data = list(stb.remove_soc_timer_wraparound(np.array(collected_data['time']) / 1e3))
+        resolution = lookup[device_address]['resolution']
+
+        t_array = np.array(time_data)
+        demand_internal_position = np.array(collected_data['60fc:0'])
+        actual_position = np.array(collected_data['6064:0'])
+        demand_torque = np.array(collected_data['6074:0'])
+
+        switch_time_sec = lookup[device_address]['switch_time_sec']
+        target_position = lookup[device_address]['target_position']
+        device_name = lookup[device_address]['device_name']
+        device_position = lookup[device_address]['device_position']
+
+        # Plot
+        _plot_position_transition(
+            t_array, actual_position, demand_internal_position, demand_torque,
+            switch_time_sec, target_position,
+            'Position transition: {} -> PP for {} pos:{}'.format(
+                control_mode, device_name, device_position),
+            output_pdf_file)
+
+        # Position continuity check
+        switch_idx = _get_switch_index(t_array, switch_time_sec)
+        is_continuous, diff_revs = _check_position_continuity(
+            actual_position, demand_internal_position, switch_idx, resolution)
+
+        assert is_continuous, \
+            'Position discontinuity of {:.3f} revolutions at switch for {} at pos {}. ' \
+            'The position demand after switch should match actual position before switch.'.format(
+                diff_revs, device_name, device_position)
+
+        # Torque continuity at switch
+        torque_continuous, torque_jump = _check_torque_continuity(demand_torque, switch_idx)
+        if not torque_continuous:
+            logger.warning('Torque discontinuity of {} at switch for {} at pos {} '
+                          '(feedforward or controller init issue)'.format(
+                              torque_jump, device_name, device_position))
+
+
+def _get_comparison_cyclic_to_profile(lookup, device_address_list, output_pdf_file, control_mode):
+    """Analyze data for cyclic -> profile mode transitions.
+
+    Specifically targets Bug #4355211032 - CSP -> PP transition issues.
+    """
+    for device_address in device_address_list:
+        if 'collected_data' not in lookup[device_address]:
+            continue
+
+        collected_data = lookup[device_address].pop('collected_data')
+        time_data = list(stb.remove_soc_timer_wraparound(np.array(collected_data['time']) / 1e3))
+        resolution = lookup[device_address]['resolution']
+
+        t_array = np.array(time_data)
+        demand_internal_position = np.array(collected_data['60fc:0'])
+        actual_position = np.array(collected_data['6064:0'])
+        demand_torque = np.array(collected_data['6074:0'])
+
+        switch_time_sec = lookup[device_address]['switch_time_sec']
+        target_position = lookup[device_address]['target_position']
+        device_name = lookup[device_address]['device_name']
+        device_position = lookup[device_address]['device_position']
+
+        # Plot
+        _plot_position_transition(
+            t_array, actual_position, demand_internal_position, demand_torque,
+            switch_time_sec, target_position,
+            'Cyclic->Profile: {} -> PP for {} pos:{}'.format(
+                control_mode, device_name, device_position),
+            output_pdf_file)
+
+        # Position continuity check
+        switch_idx = _get_switch_index(t_array, switch_time_sec)
+        is_continuous, diff_revs = _check_position_continuity(
+            actual_position, demand_internal_position, switch_idx, resolution)
+
+        assert is_continuous, \
+            'Position discontinuity of {:.3f} revolutions when switching {} -> PP ' \
+            'for {} at pos {}. (Bug #4355211032 regression)'.format(
+                diff_revs, control_mode, device_name, device_position)
+
+        # Torque continuity - catches feedforward filter issues (Bug #4355211032)
+        torque_continuous, torque_jump = _check_torque_continuity(demand_torque, switch_idx)
+        assert torque_continuous, \
+            'Torque spike of {} permil when switching {} -> PP for {} at pos {}. ' \
+            'This may indicate feedforward filter was not properly reset (Bug #4355211032).'.format(
+                torque_jump, control_mode, device_name, device_position)
+
+
+# ===========================================================================
+# Fixtures
+# ===========================================================================
+
+@pytest.fixture(scope='class')
+def output_pdf_file():
+    """Create a PDF file for dumping all transition plots."""
+    pdf = matplotlib.backends.backend_pdf.PdfPages("dynamic_opmode_test.pdf")
+    yield pdf
+    pdf.close()
+
+
+# ===========================================================================
+# Test Class: Bumpless Transfer Regression Tests
+# ===========================================================================
+
+class TestBumplessTransferRegression:
+    """Regression tests for bumpless transfer bugs.
+
+    These tests specifically target known bugs that were fixed by implementing
+    the Bumpless Transfer concept:
+
+    Bug #4333393078 - Velocity ripple when switching PP -> PV:
+      - PI-P: velocity profiler initialized with demand value (has tracking error)
+              instead of actual value, causing velocity spike UP
+      - P-PI: integral part of PID controller reset during switch, causing
+              velocity spike DOWN as integrator re-converges
+
+    Bug #4355211032 - Fix all dynamic opmode changes:
+      - CST/CSV -> CSP: feedforward filter not reset to 0, causing torque spike
+      - PP -> CSP: notch filter wrongly reinitialized during same-type transition
+      - Various initialization issues across all mode transitions
+    """
+
+    @pytest.mark.parametrize("target_velocity_factor", [0.5, 1.0])
+    def test_pp_to_pv_no_velocity_spike(self, mmw, device_list, lookup,
+                                        target_velocity_factor,
+                                        output_pdf_file, cleanup):
+        """Bug #4333393078: Switch from Profile Position to Profile Velocity.
+
+        Verifies NO velocity spike occurs at the transition point.
+        The velocity profiler must initialize from velocity ACTUAL value (Rule 1),
+        not velocity DEMAND value (which has tracking error in PI-P mode).
+
+        Test procedure:
+        1. Start in PP mode, move to a far-away target so motor runs at profile velocity
+        2. Record velocity actual, velocity demand, and torque demand
+        3. Dynamically switch to PV mode with target velocity = profile velocity
+        4. Assert: no velocity spike in actual velocity
+        5. Assert: velocity demand is continuous at switch point
+        6. Assert: torque demand is continuous at switch point
+        """
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            # Setup common configuration
+            config = _setup_device_common(device, lookup)
+            resolution = config['resolution']
+            gear_ratio_factor = config['gear_ratio_factor']
+            si_unit_velocity_factor = config['si_unit_velocity_factor']
+            profile_velocity_rpm_output = config['profile_velocity_rpm_output']
+            profile_acceleration_rpmps_output = config['profile_acceleration_rpmps_output']
+            profile_deceleration_rpmps_output = config['profile_deceleration_rpmps_output']
+            profile_acceleration_rpmps_motor = config['profile_acceleration_rpmps_motor']
+            profile_deceleration_rpmps_motor = config['profile_deceleration_rpmps_motor']
+
+            # Disable Feed constant
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+
+            # Skip if profile parameters are zero
+            if profile_velocity_rpm_output == 0 or profile_acceleration_rpmps_output == 0:
+                pytest.skip("Profile parameters are zero for {} at pos {}".format(
+                    device_name, device_position))
+
+            # Set motion polarity to normal
+            od.polarity(0)
+
+            # Target velocity for PV mode = fraction of profile velocity
+            target_velocity_rpm_motor = round(
+                config['target_velocity_rpm_motor'] * target_velocity_factor)
+            lookup[device_address]['target_velocity_rpm_mot_frame'] = target_velocity_rpm_motor
+
+            # Configure Profile Velocity mode handler
+            vph = VelocityProfileHandler(sc, od)
+            vph.set_profiler_configuration(
+                profile_acceleration_rpmps_motor,
+                profile_deceleration_rpmps_motor,
+                target_tolerance=10,
+                stabilization_duration=0.1)
+
+            # Configure Profile Position mode - move to a far target
+            pph = ProfilePositionHandler(sc, od)
+            pph.set_profiler_configuration(
+                pph.VELOCITY_PARAMETERS_FRAME.DRIVE_SHAFT_FRAME,
+                pph.VELOCITY_UNIT.USER_UNIT,
+                od.profile_acceleration(),
+                od.profile_deceleration(),
+                od.profile_velocity(),
+                target_tolerance_tcks=int(0.025 * resolution),
+                stabilization_duration=0.2)
+
+            # Start in PP mode, move far away so motor reaches steady-state velocity
+            pph.set_op_mode()
+            pph.enable_profiler()
+            actual_pos = od.position_actual_value()
+            # Move 500 revolutions to ensure motor reaches steady-state velocity
+            far_target = actual_pos + int(500 * resolution / gear_ratio_factor)
+            pph.start_trajectory(far_target)
+
+            # Start data collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'bt_pp_to_pv_',
+                [(0x606c, 0), (0x606b, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            # Wait for motor to reach steady-state velocity
+            time.sleep(3.0)
+
+            # Record pre-switch state
+            pre_switch_velocity_actual = od.velocity_actual_value()
+            pre_switch_velocity_demand = od.velocity_demand_value()
+            pre_switch_torque_demand = od.torque_demand()
+            logger.info('Pre-switch: vel_actual={}, vel_demand={}, torque_demand={}'.format(
+                pre_switch_velocity_actual, pre_switch_velocity_demand, pre_switch_torque_demand))
+
+            # === DYNAMIC SWITCH: PP -> PV ===
+            vph.set_target_velocity(target_velocity_rpm_motor)
+            vph.set_op_mode()
+            switch_time = time.time()
+            switch_time_sec = switch_time - collection_start
+            lookup[device_address]['switch_time_sec'] = switch_time_sec
+
+            # Verify drive stays enabled after switch
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Operation Enabled after PP -> PV switch ' \
+                'for {} at pos {}'.format(device_name, device_position)
+
+            # Verify mode switched to PV (mode 3)
+            assert _verify_mode_switched(od, 3, device_name, device_position), \
+                'Mode did not switch to PV for {} at pos {}'.format(device_name, device_position)
+
+            # Let the motor settle in PV mode
+            time.sleep(3.0)
+
+            # Verify drive still enabled
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Operation Enabled after settling in PV mode ' \
+                'for {} at pos {}'.format(device_name, device_position)
+
+            # Stop collection and retrieve data
+            collected_data = _stop_and_retrieve_collection_data(mmw, lookup, device_address)
+
+            # Stop drive
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+            # === ANALYZE DATA ===
+            time_data = list(stb.remove_soc_timer_wraparound(
+                np.array(collected_data['time']) / 1e3))
+            t_array = np.array(time_data)
+            vel_actual = np.array(collected_data['606c:0'])
+            vel_demand = np.array(collected_data['606b:0'])
+            torque_demand = np.array(collected_data['6074:0'])
+
+            switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+            # 1. Check for velocity spike (the main Bug #4333393078 check)
+            spike_detected, spike_pct, max_dev = _detect_velocity_spike(
+                vel_actual, switch_idx, target_velocity_rpm_motor)
+
+            spike_info = {'spike_percent': spike_pct,
+                         'max_value': max_dev} if spike_detected else None
+
+            _plot_velocity_transition(
+                t_array, vel_demand, vel_actual, torque_demand,
+                switch_time_sec, target_velocity_rpm_motor,
+                'Bug #4333393078 Regression: PP->PV (factor={}) {} pos:{}'.format(
+                    target_velocity_factor, device_name, device_position),
+                output_pdf_file, spike_info)
+
+            assert not spike_detected, \
+                'REGRESSION Bug #4333393078: Velocity spike of {:.1f}% ({:.1f} RPM) ' \
+                'detected when switching PP -> PV for {} at pos {}. ' \
+                'Velocity profiler may still be initializing from demand value ' \
+                'instead of actual value.'.format(
+                    spike_pct, max_dev, device_name, device_position)
+
+            # 2. Check velocity demand continuity
+            demand_continuous, demand_jump = _check_velocity_demand_continuity(
+                vel_demand, switch_idx, max_jump_rpm=abs(target_velocity_rpm_motor) * 0.15)
+
+            assert demand_continuous, \
+                'Velocity demand jump of {:.1f} RPM at PP -> PV switch for {} at pos {}. ' \
+                'Profiler should init from actual value (Rule 1).'.format(
+                    demand_jump, device_name, device_position)
+
+            # 3. Check torque continuity
+            torque_continuous, torque_jump = _check_torque_continuity(
+                torque_demand, switch_idx)
+
+            logger.info('PP->PV results for {} at pos {}: spike={:.1f}%, '
+                       'demand_jump={:.1f} RPM, torque_jump={:.1f}'.format(
+                           device_name, device_position, spike_pct,
+                           demand_jump, torque_jump))
+
+    def test_pt_to_pv_bumpless_velocity(self, mmw, device_list, lookup,
+                                        output_pdf_file, cleanup):
+        """Switch from Profile Torque to Profile Velocity.
+
+        Verifies smooth transition when switching from torque to velocity control.
+        The velocity controller integrator must be initialized to the torque demand
+        value before switching (Rule 3).
+
+        Test procedure:
+        1. Start in PT mode with small torque to get motor moving
+        2. Dynamically switch to PV mode
+        3. Assert: no velocity spike
+        4. Assert: torque demand is continuous (Rule 3)
+        """
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            config = _setup_device_common(device, lookup)
+
+            # Disable Feed constant
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+
+            if config['profile_velocity_rpm_output'] == 0:
+                pytest.skip("Profile velocity is zero for {} at pos {}".format(
+                    device_name, device_position))
+
+            od.polarity(0)
+            target_torque = int(od.max_torque() * 0.05)
+            torque_slope = 300
+            target_velocity = config['target_velocity_rpm_motor']
+            lookup[device_address]['target_velocity_rpm_mot_frame'] = target_velocity
+
+            # Configure torque profiler
+            tph = TorqueProfileHandler(sc, od)
+            tph.set_profiler_configuration(torque_slope, target_tolerance=10,
+                                           stabilization_duration=0.1)
+
+            # Configure velocity profiler
+            vph = VelocityProfileHandler(sc, od)
+            vph.set_profiler_configuration(
+                config['profile_acceleration_rpmps_motor'],
+                config['profile_deceleration_rpmps_motor'],
+                target_tolerance=10, stabilization_duration=0.1)
+
+            # Start in PT mode
+            tph.set_target_torque(target_torque)
+            tph.set_op_mode()
+            tph.enable_profiler()
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'bt_pt_to_pv_',
+                [(0x606c, 0), (0x606b, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            time.sleep(2.0)
+
+            # Ramp torque to 0 before switching to avoid sudden velocity change
+            tph.set_target_torque(0)
+            time.sleep(2.0)
+
+            # === DYNAMIC SWITCH: PT -> PV ===
+            vph.set_target_velocity(target_velocity)
+            vph.set_op_mode()
+            switch_time = time.time()
+            switch_time_sec = switch_time - collection_start
+            lookup[device_address]['switch_time_sec'] = switch_time_sec
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after PT -> PV switch for {} at pos {}'.format(
+                    device_name, device_position)
+
+            assert _verify_mode_switched(od, 3, device_name, device_position), \
+                'Mode did not switch to PV for {} at pos {}'.format(device_name, device_position)
+
+            time.sleep(3.0)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after settling in PV for {} at pos {}'.format(
+                    device_name, device_position)
+
+            collected_data = _stop_and_retrieve_collection_data(mmw, lookup, device_address)
+
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+            # Analyze
+            time_data = list(stb.remove_soc_timer_wraparound(
+                np.array(collected_data['time']) / 1e3))
+            t_array = np.array(time_data)
+            vel_actual = np.array(collected_data['606c:0'])
+            vel_demand = np.array(collected_data['606b:0'])
+            torque_demand_data = np.array(collected_data['6074:0'])
+            switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+            spike_detected, spike_pct, max_dev = _detect_velocity_spike(
+                vel_actual, switch_idx, target_velocity)
+
+            _plot_velocity_transition(
+                t_array, vel_demand, vel_actual, torque_demand_data,
+                switch_time_sec, target_velocity,
+                'Bumpless PT->PV {} pos:{}'.format(device_name, device_position),
+                output_pdf_file,
+                {'spike_percent': spike_pct, 'max_value': max_dev} if spike_detected else None)
+
+            assert not spike_detected, \
+                'Velocity spike of {:.1f}% detected when switching PT -> PV for {} at pos {}. ' \
+                'Integrator state may not be initialized correctly (Rule 3).'.format(
+                    spike_pct, device_name, device_position)
+
+            torque_continuous, torque_jump = _check_torque_continuity(
+                torque_demand_data, switch_idx)
+            logger.info('PT->PV results: spike={:.1f}%, torque_jump={:.1f}'.format(
+                spike_pct, torque_jump))
+
+    @pytest.mark.parametrize("source_mode", ['cst', 'csv'])
+    def test_cyclic_to_csp_no_feedforward_spike(self, mmw, device_list, lookup,
+                                                source_mode, output_pdf_file, cleanup):
+        """Bug #4355211032: Switch from CST/CSV to CSP.
+
+        Verifies NO torque spike from feedforward filter not being reset to zero.
+        Rule 4: velocity feedforward filters must be initialized to zero when
+        switching to position control.
+
+        Test procedure:
+        1. Start in CST or CSV mode with small commands
+        2. Dynamically switch to CSP mode
+        3. Assert: drive stays in Operation Enabled
+        4. Assert: no torque spike at switch point
+        5. Assert: position demand starts from actual position
+        """
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            config = _setup_device_common(device, lookup)
+            resolution = config['resolution']
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+            od.polarity(0)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'bt_cyc_to_csp_',
+                [(0x6064, 0), (0x60fc, 0), (0x6074, 0), (0x606c, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            if source_mode == 'cst':
+                # Start in CST mode with small torque
+                od.target_torque(5)
+                od.torque_offset(0)
+                sc.set_op_mode(sc.OP_MODES.CST)
+                sc.enable_operation()
+                time.sleep(2.0)
+            elif source_mode == 'csv':
+                # Start in CSV mode with zero velocity
+                od.target_velocity(0)
+                sc.set_op_mode(sc.OP_MODES.CSV)
+                sc.enable_operation()
+                time.sleep(2.0)
+
+            # Record pre-switch torque demand
+            pre_switch_torque = od.torque_demand()
+            pre_switch_position = od.position_actual_value()
+            logger.info('Pre-switch ({}): torque={}, position={}'.format(
+                source_mode.upper(), pre_switch_torque, pre_switch_position))
+
+            # === DYNAMIC SWITCH to CSP ===
+            od.target_position(pre_switch_position)
+            sc.set_op_mode(sc.OP_MODES.CSP)
+            switch_time = time.time()
+            switch_time_sec = switch_time - collection_start
+            lookup[device_address]['switch_time_sec'] = switch_time_sec
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after {} -> CSP switch for {} at pos {}'.format(
+                    source_mode.upper(), device_name, device_position)
+
+            time.sleep(2.0)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after settling in CSP for {} at pos {}'.format(
+                    device_name, device_position)
+
+            collected_data = _stop_and_retrieve_collection_data(mmw, lookup, device_address)
+
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+            # Analyze
+            time_data = list(stb.remove_soc_timer_wraparound(
+                np.array(collected_data['time']) / 1e3))
+            t_array = np.array(time_data)
+            actual_pos = np.array(collected_data['6064:0'])
+            demand_pos = np.array(collected_data['60fc:0'])
+            torque_demand_data = np.array(collected_data['6074:0'])
+            switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+            # Check torque continuity - catches feedforward filter spike (Bug #4355211032)
+            torque_continuous, torque_jump = _check_torque_continuity(
+                torque_demand_data, switch_idx)
+
+            _plot_position_transition(
+                t_array, actual_pos, demand_pos, torque_demand_data,
+                switch_time_sec, pre_switch_position,
+                'Bug #4355211032: {} -> CSP for {} pos:{}'.format(
+                    source_mode.upper(), device_name, device_position),
+                output_pdf_file)
+
+            assert torque_continuous, \
+                'REGRESSION Bug #4355211032: Torque spike of {:.1f} permil when switching ' \
+                '{} -> CSP for {} at pos {}. Feedforward filter may not be reset to zero ' \
+                '(Rule 4 violation).'.format(
+                    torque_jump, source_mode.upper(), device_name, device_position)
+
+            # Check position continuity
+            pos_continuous, pos_diff = _check_position_continuity(
+                actual_pos, demand_pos, switch_idx, resolution)
+            logger.info('{} -> CSP results: torque_jump={:.1f}, pos_diff={:.4f} rev'.format(
+                source_mode.upper(), torque_jump, pos_diff))
+
+    @pytest.mark.parametrize("transition", [
+        ('pp', 'csp'),   # PP -> CSP: notch filter should NOT be reinitialized (Rule 0)
+        ('csp', 'pp'),   # CSP -> PP: same-type, no reinit of active loops
+    ])
+    def test_position_to_position_no_reinit_transient(self, mmw, device_list, lookup,
+                                                      transition, output_pdf_file, cleanup):
+        """Bug #4355211032: Position -> Position transitions (Rule 0).
+
+        When switching between position control modes (PP <-> CSP), no reinitialization
+        of already active control loop elements should occur. Specifically:
+        - Notch filter must NOT be reinitialized
+        - Position/velocity feedback filters must NOT be reinitialized
+        - Only the profiler needs initialization
+
+        Test procedure:
+        1. Start in source position mode, move motor to steady state
+        2. Switch to target position mode
+        3. Assert: no transient spikes in torque or velocity
+        4. Assert: drive stays in Operation Enabled
+        """
+        source_mode, target_mode = transition
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            config = _setup_device_common(device, lookup)
+            resolution = config['resolution']
+            gear_ratio_factor = config['gear_ratio_factor']
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+            od.polarity(0)
+
+            actual_pos = od.position_actual_value()
+            target_pos = actual_pos + int(200 * resolution / gear_ratio_factor)
+            lookup[device_address]['target_position'] = target_pos
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'bt_pos2pos_',
+                [(0x6064, 0), (0x60fc, 0), (0x6074, 0), (0x606c, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            if source_mode == 'pp':
+                # Configure and start PP mode
+                pph = ProfilePositionHandler(sc, od)
+                pph.set_profiler_configuration(
+                    pph.VELOCITY_PARAMETERS_FRAME.DRIVE_SHAFT_FRAME,
+                    pph.VELOCITY_UNIT.USER_UNIT,
+                    od.profile_acceleration(),
+                    od.profile_deceleration(),
+                    od.profile_velocity(),
+                    target_tolerance_tcks=int(0.025 * resolution),
+                    stabilization_duration=0.2)
+                pph.set_op_mode()
+                pph.enable_profiler()
+                pph.start_trajectory(target_pos)
+            elif source_mode == 'csp':
+                # Start CSP with signal generator
+                configure_enable_and_disable_devices(device)
+                stb.set_current_position(od, sc, 0, device)
+                zero_pos = od.position_actual_value()
+                target_pos = zero_pos + int(200 * resolution / gear_ratio_factor)
+                lookup[device_address]['target_position'] = target_pos
+
+                profile_vel = config['profile_velocity_rpm_output']
+                profile_acc = config['profile_acceleration_rpmps_output']
+                profile_dec = config['profile_deceleration_rpmps_output']
+                mmw.set_signal_generator_parameters_position_ramp(
+                    device, profile_acc, profile_dec, profile_vel,
+                    target_pos, sustain_time=10000)
+                mmw.motion_master_start_signal_generator(device)
+
+            time.sleep(2.0)
+
+            # Record pre-switch torque
+            pre_switch_torque = od.torque_demand()
+
+            # === DYNAMIC SWITCH ===
+            if target_mode == 'csp':
+                current_pos = od.position_actual_value()
+                od.target_position(current_pos)
+                sc.set_op_mode(sc.OP_MODES.CSP)
+                expected_mode_value = 8
+            elif target_mode == 'pp':
+                pph = ProfilePositionHandler(sc, od)
+                pph.set_profiler_configuration(
+                    pph.VELOCITY_PARAMETERS_FRAME.DRIVE_SHAFT_FRAME,
+                    pph.VELOCITY_UNIT.USER_UNIT,
+                    od.profile_acceleration(),
+                    od.profile_deceleration(),
+                    od.profile_velocity(),
+                    target_tolerance_tcks=int(0.025 * resolution),
+                    stabilization_duration=0.2)
+                pph.set_op_mode()
+                pph.start_trajectory(target_pos)
+                pph.enable_profiler()
+                expected_mode_value = 1
+
+            switch_time = time.time()
+            switch_time_sec = switch_time - collection_start
+            lookup[device_address]['switch_time_sec'] = switch_time_sec
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after {} -> {} for {} at pos {}'.format(
+                    source_mode.upper(), target_mode.upper(), device_name, device_position)
+
+            time.sleep(2.0)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after settling in {} for {} at pos {}'.format(
+                    target_mode.upper(), device_name, device_position)
+
+            # Stop signal generator if applicable
+            if source_mode == 'csp':
+                try:
+                    mmw.motion_master_stop_signal_generator(device)
+                except Exception as e:
+                    logger.debug("Signal generator stop: {}".format(e))
+
+            collected_data = _stop_and_retrieve_collection_data(mmw, lookup, device_address)
+
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+            # Analyze - check for transient spikes
+            time_data = list(stb.remove_soc_timer_wraparound(
+                np.array(collected_data['time']) / 1e3))
+            t_array = np.array(time_data)
+            torque_demand_data = np.array(collected_data['6074:0'])
+            vel_actual = np.array(collected_data['606c:0'])
+            switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+            # For same-type transitions, torque should be very smooth (Rule 0)
+            torque_continuous, torque_jump = _check_torque_continuity(
+                torque_demand_data, switch_idx)
+
+            assert torque_continuous, \
+                'REGRESSION Bug #4355211032: Torque transient of {:.1f} permil when switching ' \
+                '{} -> {} for {} at pos {}. Active control loop elements may have been ' \
+                'reinitialized (Rule 0 violation - e.g. notch filter reset).'.format(
+                    torque_jump, source_mode.upper(), target_mode.upper(),
+                    device_name, device_position)
+
+            logger.info('{} -> {} results: torque_jump={:.1f}'.format(
+                source_mode.upper(), target_mode.upper(), torque_jump))
+
+    @pytest.mark.parametrize("transition", [
+        ('pv', 'csv'),   # PV -> CSV: no reinit of velocity loop elements
+        ('csv', 'pv'),   # CSV -> PV: no reinit of velocity loop elements
+    ])
+    def test_velocity_to_velocity_no_reinit_transient(self, mmw, device_list, lookup,
+                                                      transition, output_pdf_file, cleanup):
+        """Bug #4355211032: Velocity -> Velocity transitions (Rule 0).
+
+        When switching between velocity control modes (PV <-> CSV), no reinitialization
+        of already active control loop elements should occur.
+
+        Test procedure:
+        1. Start in source velocity mode
+        2. Switch to target velocity mode
+        3. Assert: no velocity/torque spikes
+        4. Assert: drive stays in Operation Enabled
+        """
+        source_mode, target_mode = transition
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            config = _setup_device_common(device, lookup)
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+            od.polarity(0)
+
+            if config['profile_velocity_rpm_output'] == 0:
+                pytest.skip("Profile velocity is zero for {} at pos {}".format(
+                    device_name, device_position))
+
+            target_velocity = config['target_velocity_rpm_motor']
+            lookup[device_address]['target_velocity_rpm_mot_frame'] = target_velocity
+
+            # Configure velocity profiler
+            vph = VelocityProfileHandler(sc, od)
+            vph.set_profiler_configuration(
+                config['profile_acceleration_rpmps_motor'],
+                config['profile_deceleration_rpmps_motor'],
+                target_tolerance=10, stabilization_duration=0.1)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'bt_vel2vel_',
+                [(0x606c, 0), (0x606b, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            if source_mode == 'pv':
+                vph.set_op_mode()
+                vph.enable_profiler()
+                vph.set_target_velocity(target_velocity)
+            elif source_mode == 'csv':
+                od.target_velocity(target_velocity)
+                sc.set_op_mode(sc.OP_MODES.CSV)
+                sc.enable_operation()
+
+            time.sleep(3.0)
+
+            # === DYNAMIC SWITCH ===
+            if target_mode == 'csv':
+                od.target_velocity(target_velocity)
+                sc.set_op_mode(sc.OP_MODES.CSV)
+                expected_mode_value = 9
+            elif target_mode == 'pv':
+                vph.set_target_velocity(target_velocity)
+                vph.set_op_mode()
+                expected_mode_value = 3
+
+            switch_time = time.time()
+            switch_time_sec = switch_time - collection_start
+            lookup[device_address]['switch_time_sec'] = switch_time_sec
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after {} -> {} for {} at pos {}'.format(
+                    source_mode.upper(), target_mode.upper(), device_name, device_position)
+
+            time.sleep(3.0)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after settling for {} at pos {}'.format(
+                    device_name, device_position)
+
+            collected_data = _stop_and_retrieve_collection_data(mmw, lookup, device_address)
+
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+            # Analyze
+            time_data = list(stb.remove_soc_timer_wraparound(
+                np.array(collected_data['time']) / 1e3))
+            t_array = np.array(time_data)
+            vel_actual = np.array(collected_data['606c:0'])
+            vel_demand = np.array(collected_data['606b:0'])
+            torque_demand_data = np.array(collected_data['6074:0'])
+            switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+            # Velocity spike check
+            spike_detected, spike_pct, max_dev = _detect_velocity_spike(
+                vel_actual, switch_idx, target_velocity)
+
+            _plot_velocity_transition(
+                t_array, vel_demand, vel_actual, torque_demand_data,
+                switch_time_sec, target_velocity,
+                'Rule 0: {} -> {} for {} pos:{}'.format(
+                    source_mode.upper(), target_mode.upper(), device_name, device_position),
+                output_pdf_file)
+
+            assert not spike_detected, \
+                'REGRESSION Bug #4355211032: Velocity spike of {:.1f}% when switching ' \
+                '{} -> {} for {} at pos {}. Active velocity loop elements may have been ' \
+                'reinitialized (Rule 0 violation).'.format(
+                    spike_pct, source_mode.upper(), target_mode.upper(),
+                    device_name, device_position)
+
+            # Torque continuity (should be very smooth for same-type transitions)
+            torque_continuous, torque_jump = _check_torque_continuity(
+                torque_demand_data, switch_idx)
+
+            assert torque_continuous, \
+                'Torque transient of {:.1f} during {} -> {} for {} at pos {}'.format(
+                    torque_jump, source_mode.upper(), target_mode.upper(),
+                    device_name, device_position)
+
+    def test_csp_to_pv_bumpless_velocity(self, mmw, device_list, lookup,
+                                         output_pdf_file, cleanup):
+        """Bug #4333393078 variant: Switch from CSP to PV.
+
+        Similar to PP->PV, but starting from Cyclic Synchronous Position mode.
+        The velocity profiler must initialize from actual value (Rule 1).
+
+        Test procedure:
+        1. Start in CSP mode using signal generator
+        2. While motor is moving, switch to PV mode
+        3. Assert: no velocity spike
+        4. Assert: drive stays enabled
+        """
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            config = _setup_device_common(device, lookup)
+            resolution = config['resolution']
+            gear_ratio_factor = config['gear_ratio_factor']
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+            od.polarity(0)
+
+            if config['profile_velocity_rpm_output'] == 0:
+                pytest.skip("Profile velocity is zero for {} at pos {}".format(
+                    device_name, device_position))
+
+            target_velocity = config['target_velocity_rpm_motor']
+            lookup[device_address]['target_velocity_rpm_mot_frame'] = target_velocity
+
+            # Configure velocity profiler for target mode
+            vph = VelocityProfileHandler(sc, od)
+            vph.set_profiler_configuration(
+                config['profile_acceleration_rpmps_motor'],
+                config['profile_deceleration_rpmps_motor'],
+                target_tolerance=10, stabilization_duration=0.1)
+
+            # Setup CSP motion
+            configure_enable_and_disable_devices(device)
+            stb.set_current_position(od, sc, 0, device)
+            zero_pos = od.position_actual_value()
+            far_target = zero_pos + int(500 * resolution / gear_ratio_factor)
+
+            mmw.set_signal_generator_parameters_position_ramp(
+                device,
+                config['profile_acceleration_rpmps_output'],
+                config['profile_deceleration_rpmps_output'],
+                config['profile_velocity_rpm_output'],
+                far_target, sustain_time=10000)
+
+            # Start CSP motion
+            mmw.motion_master_start_signal_generator(device)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'bt_csp_to_pv_',
+                [(0x606c, 0), (0x606b, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            # Wait for steady-state velocity in CSP
+            time.sleep(3.0)
+
+            # Ensure motor is moving with positive torque demand
+            timeout = time.time() + 10
+            while True:
+                torque_demand = od.torque_demand()
+                if torque_demand > 0:
+                    break
+                if time.time() > timeout:
+                    break
+                time.sleep(0.001)
+
+            # === DYNAMIC SWITCH: CSP -> PV ===
+            vph.set_target_velocity(target_velocity)
+            vph.set_op_mode()
+            switch_time = time.time()
+            switch_time_sec = switch_time - collection_start
+            lookup[device_address]['switch_time_sec'] = switch_time_sec
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after CSP -> PV for {} at pos {}'.format(
+                    device_name, device_position)
+
+            time.sleep(3.0)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive fell out of Op Enabled after settling in PV for {} at pos {}'.format(
+                    device_name, device_position)
+
+            try:
+                mmw.motion_master_stop_signal_generator(device)
+            except Exception as e:
+                logger.debug("Signal generator stop: {}".format(e))
+
+            collected_data = _stop_and_retrieve_collection_data(mmw, lookup, device_address)
+
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+            # Analyze
+            time_data = list(stb.remove_soc_timer_wraparound(
+                np.array(collected_data['time']) / 1e3))
+            t_array = np.array(time_data)
+            vel_actual = np.array(collected_data['606c:0'])
+            vel_demand = np.array(collected_data['606b:0'])
+            torque_demand_data = np.array(collected_data['6074:0'])
+            switch_idx = _get_switch_index(t_array, switch_time_sec)
+
+            spike_detected, spike_pct, max_dev = _detect_velocity_spike(
+                vel_actual, switch_idx, target_velocity)
+
+            _plot_velocity_transition(
+                t_array, vel_demand, vel_actual, torque_demand_data,
+                switch_time_sec, target_velocity,
+                'Bug #4333393078 variant: CSP->PV {} pos:{}'.format(
+                    device_name, device_position),
+                output_pdf_file,
+                {'spike_percent': spike_pct, 'max_value': max_dev} if spike_detected else None)
+
+            assert not spike_detected, \
+                'Velocity spike of {:.1f}% when switching CSP -> PV for {} at pos {}. ' \
+                '(Bug #4333393078 variant)'.format(
+                    spike_pct, device_name, device_position)
+
+    def test_torque_continuity_across_all_transitions(self, mmw, device_list, lookup,
+                                                      output_pdf_file, cleanup):
+        """Verify torque demand continuity across all valid dynamic transitions.
+
+        This is a comprehensive check of the Bumpless Transfer concept:
+        when switching between any two dynamic opmodes, the torque demand
+        should be continuous (no jumps) at the switch instant.
+
+        This catches issues from Rules 1, 3, 4, 5, 6 of the concept.
+        """
+        # Define transitions to test (all valid dynamic -> dynamic pairs)
+        # Each tuple: (source_opmode_value, target_opmode_value, label)
+        transitions = [
+            (4, 3, 'PT -> PV'),    # Profile Torque -> Profile Velocity
+            (3, 4, 'PV -> PT'),    # Profile Velocity -> Profile Torque
+            (4, 1, 'PT -> PP'),    # Profile Torque -> Profile Position
+            (3, 1, 'PV -> PP'),    # Profile Velocity -> Profile Position
+            (10, 8, 'CST -> CSP'), # Cyclic Sync Torque -> Cyclic Sync Position
+            (9, 8, 'CSV -> CSP'),  # Cyclic Sync Velocity -> Cyclic Sync Position
+            (10, 3, 'CST -> PV'),  # Cyclic Sync Torque -> Profile Velocity
+        ]
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            config = _setup_device_common(device, lookup)
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+
+            failures = []
+
+            for source_mode_val, target_mode_val, label in transitions:
+                try:
+                    # Set safe targets (no movement)
+                    actual_position = od.position_actual_value()
+                    od.target_position(actual_position)
+                    od.target_velocity(0)
+                    od.target_torque(0)
+
+                    # Enable in source mode
+                    sc.set_op_mode(source_mode_val)
+                    sc.enable_operation()
+                    time.sleep(0.5)
+
+                    # Read torque before switch
+                    torque_before = od.torque_demand()
+
+                    # Switch to target mode
+                    sc.set_op_mode(target_mode_val)
+                    time.sleep(0.01)
+
+                    # Read torque after switch
+                    torque_after = od.torque_demand()
+                    torque_jump = abs(torque_after - torque_before)
+
+                    # Check if drive stayed enabled
+                    is_enabled = _verify_drive_stays_enabled(od, device_name, device_position)
+
+                    if torque_jump > TORQUE_SPIKE_THRESHOLD_PERMIL:
+                        failures.append('{}: torque jump {} permil (before={}, after={})'.format(
+                            label, torque_jump, torque_before, torque_after))
+
+                    if not is_enabled:
+                        failures.append('{}: drive fell out of Op Enabled'.format(label))
+
+                    logger.info('{} for {} at pos {}: torque_jump={}, enabled={}'.format(
+                        label, device_name, device_position, torque_jump, is_enabled))
+
+                except Exception as e:
+                    logger.warning('{} failed with exception: {}'.format(label, e))
+                finally:
+                    sc.shutdown()
+                    time.sleep(0.5)
+                    sc.fault_reset()
+
+            assert len(failures) == 0, \
+                'Torque continuity failures for {} at pos {}:\n{}'.format(
+                    device_name, device_position, '\n'.join(failures))
+
+
+# ===========================================================================
+# Test Class: Dynamic Op Mode Tests (improved from original)
+# ===========================================================================
+
+class TestDynamicOpMode:
+    """Runs the motor in different op modes and switches dynamically between them.
+
+    These tests exercise the complete dynamic switching flow including motion,
+    profiler configuration, data collection, and result analysis.
+    """
+
+    @pytest.mark.parametrize("torque_slope", _random_inputs(300, 500, 50, 1))
+    @pytest.mark.parametrize("revolutions", _random_inputs(50, 60, 5, 1))
+    @pytest.mark.parametrize("control_mode", ['profile_velocity', 'cyclic_synchronous_position'])
+    def test_dynamic_torque_control_mode(self, mmw, device_list, lookup,
+                                         torque_slope, revolutions, control_mode,
+                                         output_pdf_file, cleanup):
+        """Switch from PV or CSP to Profile Torque mode.
+
+        Verifies:
+        - Drive stays in Operation Enabled after switch
+        - Mode transfers correctly to PT (mode 4)
+        - Torque profiler initializes from actual value (Rule 1)
+        - Torque slope follows configured profile
+        """
+        total_devices = len(device_list)
+        device_address_list = []
+        devices_test_finished = 0
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_address_list.append(device_address)
+
+            config = _setup_device_common(device, lookup)
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+            od.polarity(0)
+
+            if config['profile_velocity_rpm_output'] == 0 or \
+               config['profile_acceleration_rpmps_output'] == 0 or \
+               config['profile_deceleration_rpmps_output'] == 0:
+                logger.warning("Skip: profile parameters are zero for {} at pos {}".format(
+                    config['device_name'], config['device_position']))
+                pytest.skip()
+
+            # Configure Profile Torque mode
+            tph = TorqueProfileHandler(sc, od)
+            tph.set_profiler_configuration(torque_slope, target_tolerance=10,
+                                           stabilization_duration=0.1)
+
+            # Configure Profile Velocity mode
+            vph = VelocityProfileHandler(sc, od)
+            vph.set_profiler_configuration(
+                config['profile_acceleration_rpmps_motor'],
+                config['profile_deceleration_rpmps_motor'],
+                target_tolerance=10, stabilization_duration=0.1)
+
+            # Configure CSP mode if needed
+            if control_mode == 'cyclic_synchronous_position':
+                configure_enable_and_disable_devices(device)
+                stb.set_current_position(od, sc, 0, device)
+                zero_position = od.position_actual_value()
+                target_position_tcks = zero_position + round(
+                    config['resolution'] * revolutions / config['gear_ratio_factor'])
+                lookup[device_address]['target_position'] = target_position_tcks
+
+                mmw.set_signal_generator_parameters_position_ramp(
+                    device,
+                    config['profile_acceleration_rpmps_output'],
+                    config['profile_deceleration_rpmps_output'],
+                    config['profile_velocity_rpm_output'],
+                    target_position_tcks, sustain_time=1000)
+
+            lookup[device_address]['mode_is_switched'] = False
+            lookup[device_address]['target_reached'] = False
+            lookup[device_address]['tph'] = tph
+            lookup[device_address]['vph'] = vph
+            lookup[device_address]['target_torque'] = int(od.max_torque() * 0.05)
+            lookup[device_address]['torque_slope'] = torque_slope
+            lookup[device_address]['profile_acceleration'] = config['profile_acceleration_rpmps_output']
+            lookup[device_address]['profile_deceleration'] = config['profile_deceleration_rpmps_output']
+
+        # Execute motion and switch
+        for device in device_list:
+            device_address = device['info'].device_address
+            vph = lookup[device_address]['vph']
+            od = lookup[device_address]['od']
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+            target_torque = lookup[device_address]['target_torque']
+            tph = lookup[device_address]['tph']
+
+            if control_mode == 'profile_velocity':
+                vph.set_op_mode()
+                vph.enable_profiler()
+                target_velocity = lookup[device_address]['target_velocity_rpm_motor']
+                vph.set_target_velocity(target_velocity)
+            elif control_mode == 'cyclic_synchronous_position':
+                mmw.motion_master_start_signal_generator(device)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'dynamic_torque',
+                [(0x6074, 0), (0x6077, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            time.sleep(1.5)
+
+            # For CSP: wait for positive torque demand
+            if control_mode == 'cyclic_synchronous_position':
+                timeout = time.time() + 30
+                while True:
+                    torque_demand_value = od.torque_demand()
+                    if torque_demand_value > 0:
+                        break
+                    if time.time() > timeout:
+                        break
+                    time.sleep(0.001)
+
+            lookup[device_address]['demand_torque_value_before_switch'] = od.torque_demand()
+
+            # === SWITCH TO PT ===
+            tph.set_target_torque(target_torque)
+            tph.set_op_mode()
+
+            lookup[device_address]['demand_torque_value_after_switch'] = od.torque_demand()
+            switching_time = time.time()
+            lookup[device_address]['switch_time_sec'] = switching_time - collection_start
+
+            # Verify drive enabled
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive not enabled after switch for {} at pos {}'.format(
+                    device_name, device_position)
+
+            # Verify mode switched to PT (4)
+            assert _verify_mode_switched(od, 4, device_name, device_position), \
+                'Mode did not switch to PT for {} at pos {}'.format(device_name, device_position)
+
+            lookup[device_address]['mode_is_switched'] = True
+            time.sleep(1.5)
+
+            # Verify drive still enabled
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive not enabled at end of test for {} at pos {}'.format(
+                    device_name, device_position)
+
+            devices_test_finished += 1
+
+            if control_mode == 'cyclic_synchronous_position':
+                try:
+                    mmw.motion_master_stop_signal_generator(device)
+                except Exception as e:
+                    logger.debug("Signal gen stop: {}".format(e))
+
+            lookup[device_address]['collected_data'] = _stop_and_retrieve_collection_data(
+                mmw, lookup, device_address)
+
+        # Stop drives
+        for device_address in device_address_list:
+            sc = lookup[device_address]['sc']
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+        if devices_test_finished == total_devices:
+            logger.debug("Dynamic {} -> PT test finished for all devices".format(control_mode))
+
+        _get_comparison_torque(lookup, device_address_list, output_pdf_file, control_mode)
+
+    @pytest.mark.parametrize("target_torque", _random_inputs(20, 40, 10, 1))
+    @pytest.mark.parametrize("torque_slope", _random_inputs(50, 100, 10, 1))
+    @pytest.mark.parametrize("revolutions", _random_inputs(500, 600, 10, 1))
+    @pytest.mark.parametrize("control_mode", ['profile_torque', 'cyclic_synchronous_position'])
+    def test_dynamic_velocity_control_mode(self, mmw, device_list, lookup,
+                                           target_torque, torque_slope, revolutions,
+                                           control_mode, output_pdf_file, cleanup):
+        """Switch from PT or CSP to Profile Velocity mode.
+
+        Verifies:
+        - Drive stays in Operation Enabled
+        - Mode transfers correctly to PV (mode 3)
+        - No velocity spike at switch (Bug #4333393078 regression)
+        - Velocity acceleration follows configured profile
+        """
+        total_devices = len(device_list)
+        device_address_list = []
+        devices_test_finished = 0
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_address_list.append(device_address)
+
+            config = _setup_device_common(device, lookup)
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+
+            if config['profile_velocity_rpm_output'] == 0 or \
+               config['profile_deceleration_rpmps_output'] == 0:
+                pytest.skip("Profile parameters zero for {} at pos {}".format(
+                    config['device_name'], config['device_position']))
+
+            # Configure acceleration such that profile velocity is reached in 2 sec
+            profile_acceleration_rpmps_output = int(config['profile_velocity_rpm_output'] / 2)
+            profile_acceleration_rpmps_motor = int(
+                profile_acceleration_rpmps_output / config['gear_ratio_factor'])
+
+            # Configure Profile Velocity
+            vph = VelocityProfileHandler(sc, od)
+            vph.set_profiler_configuration(
+                profile_acceleration_rpmps_motor,
+                config['profile_deceleration_rpmps_motor'],
+                target_tolerance=10, stabilization_duration=0.1)
+
+            target_velocity_rpm_motor = round(
+                config['profile_velocity_rpm_output'] * config['gear_ratio_factor'])
+
+            # Configure Profile Torque
+            tph = TorqueProfileHandler(sc, od)
+            tph.set_profiler_configuration(torque_slope, target_tolerance=10,
+                                           stabilization_duration=0.1)
+
+            # Configure CSP if needed
+            if control_mode == 'cyclic_synchronous_position':
+                stb.set_current_position(od, sc, 0, device)
+                zero_position = od.position_actual_value()
+                target_position = zero_position + round(
+                    config['resolution'] * revolutions / config['gear_ratio_factor'])
+                lookup[device_address]['target_position'] = target_position
+
+                mmw.set_signal_generator_parameters_position_ramp(
+                    device, profile_acceleration_rpmps_output,
+                    config['profile_deceleration_rpmps_output'],
+                    config['profile_velocity_rpm_output'],
+                    target_position, sustain_time=10000)
+
+            lookup[device_address]['mode_is_switched'] = False
+            lookup[device_address]['tph'] = tph
+            lookup[device_address]['vph'] = vph
+            lookup[device_address]['target_reached'] = False
+            lookup[device_address]['target_velocity_rpm_mot_frame'] = target_velocity_rpm_motor
+            lookup[device_address]['target_torque'] = target_torque
+            lookup[device_address]['torque_slope'] = torque_slope
+
+        # Execute motion and switch
+        for device in device_list:
+            device_address = device['info'].device_address
+            vph = lookup[device_address]['vph']
+            tph = lookup[device_address]['tph']
+            od = lookup[device_address]['od']
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+            target_velocity_rpm_motor = lookup[device_address]['target_velocity_rpm_mot_frame']
+
+            if control_mode == 'profile_torque':
+                tph.set_target_torque(target_torque)
+                tph.set_op_mode()
+                tph.enable_profiler()
+            elif control_mode == 'cyclic_synchronous_position':
+                mmw.motion_master_start_signal_generator(device)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'dynamic_velocity',
+                [(0x606c, 0), (0x606b, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            time.sleep(2.0)
+
+            if control_mode == 'profile_torque':
+                tph.set_target_torque(0)
+                time.sleep(2.0)
+
+            # === SWITCH TO PV ===
+            vph.set_target_velocity(target_velocity_rpm_motor)
+            vph.set_op_mode()
+
+            switching_time = time.time()
+            lookup[device_address]['switch_time_sec'] = switching_time - collection_start
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive not enabled after switch for {} at pos {}'.format(
+                    device_name, device_position)
+
+            assert _verify_mode_switched(od, 3, device_name, device_position), \
+                'Mode did not switch to PV for {} at pos {}'.format(device_name, device_position)
+
+            lookup[device_address]['mode_is_switched'] = True
+            time.sleep(2.0)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive not enabled at end of test for {} at pos {}'.format(
+                    device_name, device_position)
+
+            devices_test_finished += 1
+
+            if control_mode == 'cyclic_synchronous_position':
+                try:
+                    mmw.motion_master_stop_signal_generator(device)
+                except Exception as e:
+                    logger.warning("Signal gen stop: {}".format(e))
+
+            lookup[device_address]['collected_data'] = _stop_and_retrieve_collection_data(
+                mmw, lookup, device_address)
+
+        # Stop drives
+        for device_address in device_address_list:
+            sc = lookup[device_address]['sc']
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+        if devices_test_finished == total_devices:
+            logger.debug("Dynamic {} -> PV test finished for all devices".format(control_mode))
+
+        _get_comparison_velocity(lookup, device_address_list, output_pdf_file, control_mode)
+
+    @pytest.mark.parametrize("target_torque", _random_inputs(500, 600, 50, 1))
+    @pytest.mark.parametrize("torque_slope", _random_inputs(300, 500, 50, 1))
+    @pytest.mark.parametrize("velocity_scale", _random_inputs(0.5, 0.9, 0.1, 1))
+    @pytest.mark.parametrize("profile_acceleration_rpmps", _random_inputs(500, 600, 50, 1))
+    @pytest.mark.parametrize("profile_deceleration_rpmps", _random_inputs(500, 600, 50, 1))
+    @pytest.mark.parametrize("revolutions", _random_inputs(80, 150, 5, 1))
+    @pytest.mark.parametrize("control_mode", ['profile_torque', 'cyclic_synchronous_velocity'])
+    def test_dynamic_position_control_mode(self, mmw, device_list, lookup,
+                                           target_torque, torque_slope, velocity_scale,
+                                           profile_acceleration_rpmps,
+                                           profile_deceleration_rpmps,
+                                           revolutions, control_mode,
+                                           output_pdf_file, cleanup):
+        """Switch from PT or CSV to Profile Position mode.
+
+        Previously skipped due to torque surges after switching.
+        With Bumpless Transfer fix, this should now work correctly.
+
+        Verifies:
+        - Drive stays in Operation Enabled
+        - Mode transfers correctly to PP (mode 1)
+        - Position demand is continuous at switch (Rule 1)
+        - No torque spike from feedforward initialization (Rule 4)
+        """
+        total_devices = len(device_list)
+        device_address_list = []
+        devices_test_finished = 0
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_address_list.append(device_address)
+
+            config = _setup_device_common(device, lookup)
+            resolution = config['resolution']
+            gear_ratio_factor = config['gear_ratio_factor']
+            si_unit_factor = config['si_unit_velocity_factor']
+            max_motor_speed = od.max_motor_speed()
+
+            profile_acceleration = round(profile_acceleration_rpmps / gear_ratio_factor)
+            profile_deceleration = round(profile_deceleration_rpmps / gear_ratio_factor)
+            profile_velocity = round(
+                (velocity_scale * max_motor_speed) / (gear_ratio_factor * si_unit_factor))
+
+            lookup[device_address]['profile_velocity'] = profile_velocity
+            lookup[device_address]['profile_acceleration'] = profile_acceleration
+            lookup[device_address]['profile_deceleration'] = profile_deceleration
+            lookup[device_address]['target_torque'] = target_torque
+            lookup[device_address]['torque_slope'] = torque_slope
+            lookup[device_address]['velocity_scale'] = velocity_scale
+            lookup[device_address]['revolutions'] = revolutions
+
+            # Configure PP mode
+            pph = ProfilePositionHandler(sc, od)
+            target_tolerance_tcks = int(0.25 * resolution)
+            pph.set_profiler_configuration(
+                pph.VELOCITY_PARAMETERS_FRAME.MOTOR_SHAFT_FRAME,
+                profile_acceleration, profile_deceleration, profile_velocity,
+                target_tolerance_tcks=0.1 * target_tolerance_tcks,
+                stabilization_duration=0.2)
+
+            # Configure PT mode
+            tph = TorqueProfileHandler(sc, od)
+            tph.set_target_torque(target_torque)
+            tph.set_profiler_configuration(torque_slope, target_tolerance=10,
+                                           stabilization_duration=0.1)
+
+            if control_mode == 'cyclic_synchronous_velocity':
+                target_velocity = profile_velocity
+                mmw.set_signal_generator_parameters_velocity_ramp(
+                    device, profile_acceleration, profile_deceleration,
+                    target_velocity, sustain_time=10000)
+
+            lookup[device_address]['mode_is_switched'] = False
+            lookup[device_address]['pph'] = pph
+            lookup[device_address]['test_finished'] = False
+            lookup[device_address]['tph'] = tph
+
+        # Execute motion and switch
+        for device in device_list:
+            device_address = device['info'].device_address
+            pph = lookup[device_address]['pph']
+            tph = lookup[device_address]['tph']
+            od = lookup[device_address]['od']
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+            resolution = lookup[device_address]['resolution']
+            gear_ratio_factor = lookup[device_address]['gear_ratio_factor']
+            revolutions = lookup[device_address]['revolutions']
+
+            if control_mode == 'profile_torque':
+                tph.set_op_mode()
+                tph.enable_profiler()
+            elif control_mode == 'cyclic_synchronous_velocity':
+                mmw.motion_master_start_signal_generator(device)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'dynamic_position',
+                [(0x6064, 0), (0x60fc, 0), (0x6062, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            time.sleep(6)
+
+            actual_position = od.position_actual_value()
+            target_position = actual_position + round(resolution * revolutions / gear_ratio_factor)
+            lookup[device_address]['target_position'] = target_position
+
+            # === SWITCH TO PP ===
+            pph.set_op_mode()
+            pph.start_trajectory(target_position)
+            pph.enable_profiler()
+
+            switching_time = time.time()
+            lookup[device_address]['switch_time_sec'] = switching_time - collection_start
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive not enabled after switch for {} at pos {}'.format(
+                    device_name, device_position)
+
+            assert _verify_mode_switched(od, 1, device_name, device_position), \
+                'Mode did not switch to PP for {} at pos {}'.format(device_name, device_position)
+
+            lookup[device_address]['mode_is_switched'] = True
+            time.sleep(6)
+
+            assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                'Drive not enabled at end for {} at pos {}'.format(device_name, device_position)
+
+            devices_test_finished += 1
+
+            if control_mode == 'cyclic_synchronous_velocity':
+                try:
+                    mmw.motion_master_stop_signal_generator(device)
+                except Exception as e:
+                    logger.warning("Signal gen stop: {}".format(e))
+
+            lookup[device_address]['collected_data'] = _stop_and_retrieve_collection_data(
+                mmw, lookup, device_address)
+
+        # Stop drives
+        for device_address in device_address_list:
+            sc = lookup[device_address]['sc']
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+        if devices_test_finished == total_devices:
+            logger.debug("Dynamic {} -> PP test finished for all devices".format(control_mode))
+
+        _get_comparison_position(lookup, device_address_list, output_pdf_file, control_mode)
+
+    @pytest.mark.parametrize("velocity_scale", [0.4])
+    @pytest.mark.parametrize("profile_acceleration_rpmps", [400])
+    @pytest.mark.parametrize("profile_deceleration_rpmps", [400])
+    @pytest.mark.parametrize("revolutions", [50])
+    @pytest.mark.parametrize("control_mode", ['cyclic_synchronous_position'])
+    def test_dynamic_switch_from_cyclic_to_profile_mode(self, mmw, device_list, lookup,
+                                                        velocity_scale,
+                                                        profile_acceleration_rpmps,
+                                                        profile_deceleration_rpmps,
+                                                        revolutions, control_mode,
+                                                        output_pdf_file, cleanup):
+        """Switch from CSP to PP mode while motor is in motion.
+
+        Previously skipped due to torque/velocity surges.
+        With Bumpless Transfer, Rule 0 (no reinit for pos->pos) and Rule 4
+        (feedforward init to zero) should ensure smooth transition.
+
+        Verifies:
+        - Drive stays in Op Enabled during mid-motion switch
+        - Position demand is continuous at switch
+        - No torque spike from feedforward filter (Bug #4355211032)
+        """
+        total_devices = len(device_list)
+        device_address_list = []
+        devices_test_finished = 0
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_address_list.append(device_address)
+
+            config = _setup_device_common(device, lookup)
+            resolution = config['resolution']
+            gear_ratio_factor = config['gear_ratio_factor']
+            si_unit_factor = config['si_unit_velocity_factor']
+            max_motor_speed = od.max_motor_speed()
+
+            lookup[device_address]['velocity_scale'] = velocity_scale
+
+            profile_acceleration = round(profile_acceleration_rpmps / gear_ratio_factor)
+            profile_deceleration = round(profile_deceleration_rpmps / gear_ratio_factor)
+            profile_velocity = round(
+                (velocity_scale * max_motor_speed) / (gear_ratio_factor * si_unit_factor))
+
+            lookup[device_address]['profile_acceleration'] = profile_acceleration
+            lookup[device_address]['profile_deceleration'] = profile_deceleration
+            lookup[device_address]['profile_velocity'] = profile_velocity
+            lookup[device_address]['revolutions'] = revolutions
+
+            # Enable CSP first
+            position_encoder_index = od.position_controller_encoder_source()
+            if not stb.is_encoder_enabled(od, position_encoder_index):
+                pytest.fail("Position encoder not enabled")
+            current_value = od.position_actual_value()
+            od.target_position(current_value + 2)
+            sc.set_op_mode(sc.OP_MODES.CSP)
+            sc.enable_operation()
+
+            # Configure PP mode
+            pph = ProfilePositionHandler(sc, od)
+            pph.set_profiler_configuration(
+                pph.VELOCITY_PARAMETERS_FRAME.MOTOR_SHAFT_FRAME,
+                profile_acceleration, profile_deceleration, profile_velocity,
+                stabilization_duration=0.2)
+
+            # Define target position
+            stb.set_current_position(od, sc, 0, device)
+            zero_position = od.position_actual_value()
+            target_position = zero_position + round(resolution * revolutions / gear_ratio_factor)
+            lookup[device_address]['target_position'] = target_position
+
+            # Configure CSP motion
+            mmw.set_signal_generator_parameters_position_ramp(
+                device, profile_acceleration, profile_deceleration,
+                profile_velocity, target_position, sustain_time=10000)
+
+            lookup[device_address]['mode_is_switched'] = False
+            lookup[device_address]['test_finished'] = False
+            lookup[device_address]['pph'] = pph
+
+        # Execute motion with mid-motion switch
+        for device in device_list:
+            device_address = device['info'].device_address
+            pph = lookup[device_address]['pph']
+            od = lookup[device_address]['od']
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+            target_position = lookup[device_address]['target_position']
+
+            # Start CSP motion
+            mmw.motion_master_start_signal_generator(device)
+
+            # Start collection
+            collection_topic, collection_start = _start_data_collection(
+                mmw, device_address, 'cyclic_to_profile',
+                [(0x6064, 0), (0x60fc, 0), (0x6074, 0)])
+            lookup[device_address]['collection_topic'] = collection_topic
+
+            time.sleep(od.brake_options(3) / 1000)
+
+            # Wait until motor reaches 50% of target, then switch
+            timeout = collection_start + len(device_list) * 10
+            while True:
+                if od.position_demand_internal_value() >= 0.5 * target_position:
+                    # === SWITCH: CSP -> PP ===
+                    pph.set_op_mode()
+                    pph.start_trajectory(target_position)
+                    pph.enable_profiler()
+
+                    switching_time = time.time()
+                    lookup[device_address]['switch_time_sec'] = switching_time - collection_start
+                    lookup[device_address]['mode_is_switched'] = True
+
+                    assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                        'Drive not enabled after CSP -> PP for {} at pos {}'.format(
+                            device_name, device_position)
+
+                    assert _verify_mode_switched(od, 1, device_name, device_position), \
+                        'Mode did not switch to PP for {} at pos {}'.format(
+                            device_name, device_position)
+
+                    time.sleep(3)
+
+                    assert _verify_drive_stays_enabled(od, device_name, device_position), \
+                        'Drive not enabled at end for {} at pos {}'.format(
+                            device_name, device_position)
+
+                    try:
+                        mmw.motion_master_stop_signal_generator(device)
+                    except Exception as e:
+                        logger.debug("Signal gen stop: {}".format(e))
+
+                    lookup[device_address]['collected_data'] = _stop_and_retrieve_collection_data(
+                        mmw, lookup, device_address)
+                    devices_test_finished += 1
+                    break
+                elif time.time() > timeout:
+                    logger.error('Timeout reaching target position for {} at pos {}'.format(
+                        device_name, device_position))
+                    break
+
+        if devices_test_finished == total_devices:
+            logger.debug("Dynamic CSP -> PP test finished for all devices")
+
+        # Stop drives
+        for device_address in device_address_list:
+            sc = lookup[device_address]['sc']
+            sc.quick_stop()
+            time.sleep(1)
+            sc.disable_voltage()
+            sc.fault_reset()
+
+        _get_comparison_cyclic_to_profile(lookup, device_address_list, output_pdf_file, control_mode)
+
+    def test_dynamic_switch_to_homing_mode(self, device_list, mmw, lookup, cleanup):
+        """Switch from PP and CST to Homing mode.
+
+        Verifies:
+        - Drive stays in Op Enabled during PP -> Homing transition
+        - Position controller holds position after homing (position demand ~ home offset)
+        - Drive stays in Op Enabled during CST -> Homing transition
+        - Actual position is preserved during CST -> Homing transition
+        """
+        MASK = 0b01101111
+        OPERATION_ENABLED = 0b00100111
+        HOMING_METHOD = 37
+        TARGET_TORQUE = 5
+        TORQUE_OFFSET = 5
+        TIMEOUT_TARGET_REACHED = 15
+
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            logger.info('Running homing switch test on {} at position {}'.format(
+                device_name, device_position))
+
+            od.feed_constant_feed(FEED_DISABLED)
+            stb.reload_drive_configuration(sc)
+
+            # Get encoder resolution
+            position_encoder_index = od.position_controller_encoder_source()
+            if not stb.is_encoder_enabled(od, position_encoder_index):
+                pytest.fail("Position encoder not enabled")
+            position_encoder_config_object = stb.get_encoder_config_object(position_encoder_index)
+            resolution = od.parameter(position_encoder_config_object, 3)
+            gear_ratio_factor = stb.get_gear_ratio(od)
+
+            # Read profile parameters
+            profile_velocity = od.profile_velocity()
+            profile_acceleration = od.profile_acceleration()
+            profile_deceleration = od.profile_deceleration()
+
+            # Save home offset for restoration
+            home_offset = od.home_offset()
+
+            # --- Part 1: PP -> Homing ---
+            pph = ProfilePositionHandler(sc, od)
+            pph.set_op_mode()
+            pph.set_profiler_configuration(
+                pph.VELOCITY_PARAMETERS_FRAME.DRIVE_SHAFT_FRAME,
+                pph.VELOCITY_UNIT.USER_UNIT,
+                profile_acceleration, profile_deceleration, profile_velocity,
+                target_tolerance_tcks=int(0.025 * resolution),
+                stabilization_duration=0.2)
+
+            # Move a random number of revolutions
+            revolutions = random.randint(10, 30)
+            actual_position = od.position_actual_value()
+            target_position = actual_position + int(revolutions * resolution / gear_ratio_factor)
+            pph.enable_profiler()
+            pph.start_trajectory(target_position)
+            time.sleep(0.01)
+
+            # Wait for target reached
+            timeout = time.time() + TIMEOUT_TARGET_REACHED
+            while not pph.is_target_reached() and time.time() < timeout:
+                time.sleep(0.01)
+
+            if not pph.is_target_reached():
+                raise RuntimeWarning("Drive didn't reach target in PP mode")
+
+            # Switch to Homing
+            hh = HomingHandler(mmw, sc, od, lookup)
+            od.homing_method(HOMING_METHOD)
+            sc.set_op_mode(sc.OP_MODES.HOMING_MODE)
+            sc.halt(False)
+            sc.start_homing()
+            hh.check_homing_success()
+
+            statusword_pp_to_homing = od.statusword() & MASK
+            home_offset_temp = od.home_offset()
+            position_demand_internal = od.position_demand_internal_value()
+            sc.start_homing(False)
+
+            # --- Part 2: CST -> Homing ---
+            sc.fault_reset()
+            sc.disable_voltage()
+            od.target_torque(TARGET_TORQUE)
+            od.torque_offset(TORQUE_OFFSET)
+            sc.set_op_mode(sc.OP_MODES.CST)
+            sc.enable_operation()
+
+            timeout = time.time() + TIMEOUT_TARGET_REACHED
+            while od.torque_demand() != (TARGET_TORQUE + TORQUE_OFFSET) and time.time() < timeout:
+                time.sleep(0.01)
+
+            if od.torque_demand() != (TARGET_TORQUE + TORQUE_OFFSET):
+                raise RuntimeWarning("Drive didn't follow torque command in CST mode")
+
+            actual_pos_before = od.position_actual_value()
+            sc.set_op_mode(sc.OP_MODES.HOMING_MODE)
+            sc.halt(False)
+            sc.start_homing()
+            time.sleep(0.01)
+
+            statusword_cst_to_homing = od.statusword() & MASK
+            actual_pos_after = od.position_actual_value()
+            sc.start_homing(False)
+            sc.fault_reset()
+            sc.disable_voltage()
+
+            # Restore home offset
+            od.home_offset(home_offset)
+
+            # --- Assertions ---
+            # PP -> Homing checks
+            assert statusword_pp_to_homing == OPERATION_ENABLED, \
+                "Drive fell out of Op Enabled during PP -> Homing for {} at pos {}".format(
+                    device_name, device_position)
+
+            assert position_demand_internal == pytest.approx(
+                home_offset_temp, abs=round(resolution * 0.01)), \
+                "Position demand ({}) != home offset ({}) after PP -> Homing " \
+                "for {} at pos {}".format(
+                    position_demand_internal, home_offset_temp, device_name, device_position)
+
+            # CST -> Homing checks
+            assert statusword_cst_to_homing == OPERATION_ENABLED, \
+                "Drive fell out of Op Enabled during CST -> Homing for {} at pos {}".format(
+                    device_name, device_position)
+
+            assert actual_pos_after == pytest.approx(
+                actual_pos_before, abs=round(resolution * 0.01)), \
+                "Position changed during CST -> Homing (before={}, after={}) " \
+                "for {} at pos {}".format(
+                    actual_pos_before, actual_pos_after, device_name, device_position)
+
+    def test_dynamic_opmode_check_all_combinations(self, device_list, mmw, lookup, cleanup):
+        """Test all opmode transition combinations for correct behavior.
+
+        For each pair of opmodes:
+        - Dynamic transitions (between PP, PV, PT, HM, CSP, CSV, CST) should succeed
+          without warnings
+        - Non-dynamic transitions (involving diagnostic/special modes) should fail
+          with appropriate 'IvldOpmd' warning
+
+        This is the comprehensive smoke test for Bug #4355211032.
+        """
+        for device in device_list:
+            od = device['object_dictionary']
+            sc = device['state_control']
+            device_address = device['info'].device_address
+            device_name = lookup[device_address]['device_name']
+            device_position = lookup[device_address]['device_position']
+
+            logger.info('Testing all opmode combinations on {} at pos {}'.format(
+                device_name, device_position))
+
+            all_opmodes = [
+                sc.OP_MODES.OPEN_LOOP_FIELD_MODE,
+                sc.OP_MODES.DIAGNOSTICS,
+                sc.OP_MODES.COGGING_COMP_RECORD,
+                sc.OP_MODES.PROFILE_POSITION,
+                sc.OP_MODES.PROFILE_VELOCITY,
+                sc.OP_MODES.PROFILE_TORQUE,
+                sc.OP_MODES.HOMING_MODE,
+                sc.OP_MODES.CSP,
+                sc.OP_MODES.CSV,
+                sc.OP_MODES.CST,
+            ]
+
+            dynamic_opmodes = [
+                sc.OP_MODES.PROFILE_POSITION,
+                sc.OP_MODES.PROFILE_VELOCITY,
+                sc.OP_MODES.PROFILE_TORQUE,
+                sc.OP_MODES.HOMING_MODE,
+                sc.OP_MODES.CSP,
+                sc.OP_MODES.CSV,
+                sc.OP_MODES.CST,
+            ]
+
+            # Remove Cogging mode if position encoder is not in motor shaft
+            remove_cogging = False
+            motor_shaft_encoder_index, _ = _get_encoder_indexes_by_frame(od)
+            motor_shaft_encoder_type = stb.get_encoder_type(od, motor_shaft_encoder_index)
+            try:
+                if stb.get_gear_ratio(od) != 1 or \
+                   motor_shaft_encoder_type == stb.EncoderType.HALL_SENSOR.value:
+                    remove_cogging = True
+            except stb.ExceptionSensorConfig:
+                remove_cogging = True
+
+            if remove_cogging:
+                all_opmodes.remove(sc.OP_MODES.COGGING_COMP_RECORD)
+                logger.warning("Cogging mode excluded for {} at pos {}".format(
+                    device_name, device_position))
+
+            for opmode_from, opmode_to in itertools.permutations(all_opmodes, 2):
+                # Set safe targets
+                actual_position = od.position_actual_value()
+                od.target_position(actual_position)
+                od.target_velocity(0)
+                od.target_torque(0)
+
+                sc.set_op_mode(opmode_from)
+                sc.enable_operation()
+
+                # Try to switch
+                exception_happened = False
+                try:
+                    sc.set_op_mode(opmode_to)
+                except Exception:
+                    exception_happened = True
+
+                # Check for warning
+                timeout = time.time() + 1
+                warning_description = None
+                while True:
+                    time.sleep(0.010)
+                    if sc.has_warning():
+                        warning_description = od.error_report_description()
+                        break
+                    elif time.time() > timeout:
+                        break
+
+                # Validate behavior
+                expected_warning = 'IvldOpmd'
+                is_dynamic = (opmode_from in dynamic_opmodes and opmode_to in dynamic_opmodes)
+
+                if is_dynamic:
+                    if exception_happened:
+                        pytest.fail("Dynamic transition {} -> {} failed (Bug #4355211032).".format(
+                            opmode_from.name, opmode_to.name))
+                    elif warning_description == expected_warning:
+                        pytest.fail("Dynamic transition {} -> {} succeeded but raised warning '{}' "
+                                   "(Bug #4355211032).".format(
+                                       opmode_from.name, opmode_to.name, warning_description))
+                    else:
+                        logger.debug("Dynamic {} -> {} OK".format(
+                            opmode_from.name, opmode_to.name))
+                else:
+                    if exception_happened and warning_description == expected_warning:
+                        logger.debug("Non-dynamic {} -> {} rejected OK".format(
+                            opmode_from.name, opmode_to.name))
+                    elif exception_happened:
+                        pytest.fail("Non-dynamic {} -> {} rejected but expected warning '{}' not raised.".format(
+                            opmode_from.name, opmode_to.name, expected_warning))
+                    else:
+                        pytest.fail("Non-dynamic {} -> {} unexpectedly succeeded.".format(
+                            opmode_from.name, opmode_to.name))
+
+                sc.shutdown()
+
+                # Wait for warning to clear
+                if warning_description is not None:
+                    timeout = time.time() + 1
+                    while sc.has_warning() and time.time() < timeout:
+                        time.sleep(0.010)

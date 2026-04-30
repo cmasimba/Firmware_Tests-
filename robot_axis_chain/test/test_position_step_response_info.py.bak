@@ -1,0 +1,491 @@
+"""
+Controller position step response test
+"""
+
+__author__ = "Synapticon GmbH"
+__copyright__ = "Copyright 2020, Synapticon GmbH"
+__license__ = "Closed"
+__email__ = "support@synapticon.com"
+
+import time
+import logging
+import pytest
+from typing import Dict
+import matplotlib
+import matplotlib.pyplot as plt
+import matplotlib.backends.backend_pdf
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+
+@pytest.fixture(scope='class')
+def output_pdf_file():
+    """ Create a pdf file "CSP_profile_test.pdf" in which all plots are dumped
+    Returns
+    -------
+        Object for the generated pdf file
+    """
+
+    output_pdf_file = matplotlib.backends.backend_pdf.PdfPages("CSP_step_response_profile_test.pdf")
+
+    yield output_pdf_file
+    output_pdf_file.close()
+
+
+def _stop_and_retrieve_collection_data(mmw, collection_topic: str) -> Dict:
+    """ Stop and cleans the collection and retrieve data
+
+    Parameters
+    ----------
+    mmw
+        motion master wrapper
+    collection_topic : str
+        Collection topic to stop and retrieve
+
+    Returns
+    -------
+    dict
+        Collected data
+
+    """
+    mmw.stop_collection(collection_topic)
+    collection = mmw.retrieve_collection(collection_topic)
+    mmw.clear_collection(collection_topic)
+
+    return collection
+
+
+def get_step_response_input_data(device_context, sustain_time, output_pdf_file):
+    """ Collect data from lookup table and get it ready for step response test
+
+        Parameters
+        ----------
+        device_context : Dict
+            table containing important data of the test for one device
+        sustain_time
+            Time required to hold the step response
+        output_pdf_file
+            Object for the output_pdf in which plots are dumped
+
+        Returns
+        -------
+        t: np.array
+            Time array
+        y: np.array
+            Output response of our system
+        yr: np.array
+            Demand value
+
+        """
+    data6064 = []  # Position actual value
+    data60fc = []  # Position demand value
+    time_data = []
+    collection_data_available = False
+    device_address = device_context['device_address']
+    device_position = device_context['device_position']
+    t = np.array([], dtype=object)
+    y = np.array([], dtype=object)
+    yr = np.array([], dtype=object)
+
+    if 'collected_data' in device_context:
+        collected_data = device_context['collected_data']
+        # HTTP collection stores relative seconds from collection start.
+        time_data = list(np.array(collected_data['time']) * 1e3)
+        data6064 = collected_data['6064:0']
+        demand_60fc = collected_data.get('60fc:0', [])
+        if demand_60fc and any(value is not None for value in demand_60fc):
+            data60fc = demand_60fc
+        else:
+            data60fc = collected_data.get('607a:0', [])
+        collection_data_available = True
+        device_context.pop('collected_data')
+
+    if collection_data_available is True:
+        # Here the pre-processing of input parameters starts
+        # Converting list to numpy array for computation
+        t_array = np.array(time_data)
+        demand_p_array = np.array(data60fc)
+        actual_p_array = np.array(data6064)
+        plt.figure(figsize=(10, 5))
+        fig, ax = plt.subplots()
+        ax.plot(t_array, actual_p_array, '--r', label=' Actual Position')
+        ax.plot(t_array, demand_p_array, ':b', label=' Demand Position')
+        ax.set_xlabel('Time [ms]')
+        ax.set_ylabel('Position [ticks]')
+        ax.legend(loc='upper right', frameon=False)
+        ax.set_title('Complete Response for device address: {} device position: {} target position: {} sustain time:{}'
+                     .format(device_address, device_position, device_context['target_position'], sustain_time,))
+        output_pdf_file.savefig(bbox_inches='tight', dpi=250)
+
+        # Target/Amplitude
+        target = device_context['target_position']
+        zero_pos = device_context.get('zero_position', 0)
+
+        # Detect step edges by checking where demand is near the target value.
+        # This is robust against arbitrary/stale initial demand values that
+        # don't match zero_position (e.g. stale 0x60FC readings before
+        # set_current_position takes effect).
+        step_size = abs(target - zero_pos)
+        tolerance = max(step_size * 0.1, 100)  # 10% of step size, min 100 ticks
+
+        near_target = np.abs(demand_p_array - target) <= tolerance
+        transitions = np.diff(near_target.astype(int))
+
+        # Rising edge: demand transitions into the target region
+        y1 = np.where(transitions == 1)[0]
+        # Falling edge: demand transitions out of the target region
+        y2 = np.where(transitions == -1)[0]
+
+        # We want to get layers/slice from our data to be evaluated
+        y_slice = []
+        time_slice = []
+        demand_slice = []
+
+        if y1.size == 0:
+            pytest.fail("No positive position step was detected in collected demand data")
+
+        if y2.size == 0:
+            # Fallback for HTTP/Curl test path: one upward step without signal generator down step.
+            start_index = y1[0] + 1
+            y_slice.append(actual_p_array[start_index:])
+            time_slice.append(t_array[start_index:])
+            demand_slice.append(demand_p_array[start_index:])
+        else:
+            # Data recording for some devices have a half cycle in the beginning and the end.
+            if y1[0] > y2[0]:
+                y1 = np.delete(y1, -1)
+                y2 = np.delete(y2, 0)
+
+            min_cycle = min(y1.size, y2.size)
+            if min_cycle == 0:
+                pytest.fail("No complete position step cycle was detected in collected demand data")
+
+            for index in range(min_cycle):
+                y_slice.append(actual_p_array[y1[index] + 1:y2[index] + 1])  # Numpy array
+                time_slice.append(t_array[y1[index] + 1:y2[index] + 1])
+                demand_slice.append(demand_p_array[y1[index] + 1:y2[index] + 1])
+
+        # This makes a numpy array with variable number of elements in each array as we
+        # can not get the fixed number of elements in each test
+
+        y = np.array([arr for arr in y_slice if len(arr) > 1], dtype=object)
+        t = np.array([arr for arr in time_slice if len(arr) > 1], dtype=object)
+        yr = np.array([arr for arr in demand_slice if len(arr) > 1], dtype=object)
+
+    return t, y, yr
+
+
+def get_step_response_info(t, y, yr):
+    """ Collect data from get step response input data and calculate rise time, settling time, overshoot, peak response
+    and peak response time
+
+            Parameters
+            ----------
+            t: np.array
+                Time array
+            y: np.array
+                Output response of our system
+            yr: np.array
+                Demand value
+
+            Returns
+            -------
+            rise_time: np.array (single value)
+                  Time it takes for the response to rise from 10% to 90% of the steady-state response.
+            settling_time: np.array (single value)
+                  Time it takes for the error |y(t) - yfinal| between the response y(t) and the steady-state response
+                  yfinal to fall to within 2% of yfinal
+            over_shoot_percent: np.array (single value)
+                  Percentage overshoot, relative to yfinal.
+            peak_response: np.array (single value)
+                  Peak absolute value of y(t)
+            peak_response_time: np.array (single value)
+                  Time at which the peak value occurs.
+
+            Note: In this we have taken target amplitude as steady state value instead of yfinal.
+
+            """
+    a = t.shape[0]
+    b = y.shape[0]
+    c = yr.shape[0]
+    if (a != b or a != c or b != c) or y.size == 0:
+        raise RuntimeWarning("Error: The data seems to be of unequal length or empty")
+
+    amplitude_target = yr[0][0]
+    steady_state_value = amplitude_target
+    over_shoot_percent = []
+    settling_time = []
+    rise_time = []
+    peak_response = []
+    peak_response_time = []
+    RISE_TIME_LIMIT_1 = 0.1
+    RISE_TIME_LIMIT_2 = 0.9
+    # This tolerance is kept to check that final value of response is within 5% of target value
+    # tolerance_steady_state_upper = 1.05 * steady_state_value
+    tolerance_steady_state_upper = 1.1 * steady_state_value
+    tolerance_steady_state_lower = 0.9 * steady_state_value
+    # tolerance_steady_state_lower = 0.95 * steady_state_value
+    # Settling time threshold to be keep as 2%
+    SETTLING_TIME_THRESHOLD = 0.02
+    SETTLING_TIME_THRESHOLD_MILD = 0.05
+    for i in range(b):
+        p = y[i]
+        q = t[i]
+
+        # Use the step size from p[0] to steady state for rise-time thresholds.
+        # This is correct even when p[0] is not exactly zero.
+        step_size = steady_state_value - p[0]
+        threshold_90 = p[0] + RISE_TIME_LIMIT_2 * step_size
+        threshold_10 = p[0] + RISE_TIME_LIMIT_1 * step_size
+
+        r = np.argwhere(p >= threshold_90)
+        if r.size == 0:
+            # The response never reached 90% of the step within the collected data.
+            # This can happen when p[0] is already at/above the target due to
+            # low HTTP polling rate.  Use index 0 as fallback so we can still
+            # evaluate settling & overshoot.
+            logger.warning("Slice %d: first sample already at/past 90%% of target "
+                           "(p[0]=%s, target=%s). Rise time cannot be resolved.",
+                           i, p[0], steady_state_value)
+            t_90 = 0
+        else:
+            r = r[0]
+            t_90 = r[0]
+
+        w = p[t_90:]
+        w = np.mean(w)
+        if tolerance_steady_state_upper >= w >= tolerance_steady_state_lower:
+            # Calculate the peak response
+            peak_response.append(np.max(p))
+            # Calculate the peak response time
+            c = (np.argmax(p))
+            peak_response_time.append(q[c]-q[0])
+            # Calculate overshoot percentage
+            over_shoot_percent.append(100 * max(0, (peak_response[
+                                                      i] / steady_state_value) - 1))
+            # Calculate rise time
+            xx = np.argwhere(p >= threshold_10)
+            yy = np.argwhere(p >= threshold_90)
+            if xx.size == 0 or yy.size == 0:
+                # Cannot resolve rise time from the sampled data (first sample
+                # already past the threshold).  Record 0 ms.
+                rise_time.append(0.0)
+            else:
+                xx = xx[0]
+                low = xx[0]
+                yy = yy[0]
+                high = yy[0]
+                lowtime = q[low] - q[0]
+                hightime = q[high] - q[0]
+                rise = hightime - lowtime
+                rise_time.append(rise)
+
+            # Calculate settling time
+            err = np.abs(p - steady_state_value)
+            tol = SETTLING_TIME_THRESHOLD * steady_state_value
+            iSettle = np.argwhere(err > tol)
+
+            # Calculate the mild out of range settling time
+            tol_mild = SETTLING_TIME_THRESHOLD_MILD * steady_state_value
+            iSettle_mild = np.argwhere(np.logical_and(err > tol, err < tol_mild))
+
+            if iSettle.size != 0:
+                iSettle = iSettle[-1]
+                if iSettle_mild.size != 0:
+                    iSettle_mild = iSettle_mild[-1]
+                else:
+                    # All out-of-tolerance samples exceed even the mild band
+                    # (e.g. the first sample is still near zero).  Treat as
+                    # equivalent to the main iSettle for the fallback check.
+                    iSettle_mild = iSettle
+                if (iSettle + 1) == q.size:
+                    if iSettle_mild == iSettle:
+                        set_time = (q[iSettle]-q[0]).tolist()
+                        settling_time.append(set_time)
+                        logger.debug('The response has settled in 5% of steady state')
+                    else:
+                        # The system has not settled between 5% to 2%
+                        set_time = float("NaN")
+                        logger.debug('The response has not settled in 2%  and 5% of steady state')
+                        settling_time.append(set_time)
+                else:
+                    set_time = (q[iSettle + 1]-q[0]).tolist()
+                    settling_time.append(set_time)
+            else:
+                set_time = [0]
+                settling_time.append(set_time)
+        else:
+            raise RuntimeWarning("Error: The system does not reach steady state")
+
+    peak_response = np.array(peak_response)
+    peak_response = np.mean(peak_response)
+    logger.debug('Peak response:%s', peak_response)
+
+    peak_response_time = np.array(peak_response_time)
+    peak_response_time = np.mean(peak_response_time)
+    logger.debug('Peak_response_time:%s', peak_response_time)
+
+    rise_time = np.array(rise_time)
+    rise_time = np.mean(rise_time)
+    logger.debug('Rise Time:%s', rise_time)
+
+    over_shoot_percent = np.array(over_shoot_percent)
+    over_shoot_percent = np.mean(over_shoot_percent)
+    logger.debug('Overshoot percentage:%s', over_shoot_percent)
+
+    settling_time = np.array(settling_time)
+    for h in settling_time:
+        if np.isnan(h):
+            pytest.fail("The settling time can not be calculated")
+    settling_time = np.mean(settling_time)
+    # settling_time = np.nanmean(settling_time)  # This will take all values except NaN
+    logger.debug('Settling Time:%s', settling_time)
+    return rise_time, settling_time, over_shoot_percent, peak_response, peak_response_time
+
+
+def plot_collected_data_step_info(device_context, test_title, t, y, yr, output_pdf_file, sustain_time,
+                                  rise_time, settling_time, over_shoot_percent, peak_response, peak_response_time):
+    """ Gathers the data from lookup table and plots
+
+        Parameters
+        ----------
+        device_context : Dict
+            table containing important data of the test
+        test_title : str
+            Title String according to test configuration
+        output_pdf_file
+            Object for the output_pdf in which plots are dumped
+        t: np.array
+                Time array
+        y: np.array
+            Output response of our system
+        yr: np.array
+            Demand value
+        sustain_time:
+            Time required to hold the step response
+        rise_time: np.array (single value)
+              Time it takes for the response to rise from 10% to 90% of the steady-state response.
+        settling_time: np.array (single value)
+              Time it takes for the error |y(t) - yfinal| between the response y(t) and the steady-state response yfinal
+               to fall to within 2% of yfinal
+        over_shoot_percent: np.array (single value)
+              Percentage overshoot, relative to yfinal.
+        peak_response: np.array (single value)
+              Peak absolute value of y(t)
+        peak_response_time: np.array (single value)
+              Time at which the peak value occurs.
+
+        Returns
+        -------
+
+        """
+    device_address = device_context['device_address']
+    device_position = device_context['device_position']
+    target = device_context['target_position']
+
+    plt.figure(figsize=(10, 5))
+    for d in range(t.shape[0]):
+        fig, ax = plt.subplots()
+        ax.plot(t[d], y[d], '--r', label=' Actual position')
+        ax.plot(t[d], yr[d], ':b', label=' Demand position')
+        ax.set_xlabel('Time [ms]')
+        ax.set_ylabel('Position [ticks]')
+        ax.legend(loc='upper right', frameon=False)
+        ax.set_title(' Actual time vs Actual position for device address: {} \
+        device position: {}, target position: {} and sustain time: {}'.format(device_address, device_position, target,
+                                                                              sustain_time))
+        output_pdf_file.savefig(bbox_inches='tight', dpi=250)
+
+    fig, ax = plt.subplots()
+    for e in range(y.shape[0]):
+        resize_t = t[e] - t[e][0]
+        ax.plot(resize_t, y[e], '-', label='Actual Position:{}'.format(e))
+    ax.set_xlabel('Time [ms]')
+    ax.set_ylabel('Position [ticks]')
+    ax.legend('Time', 'Position')
+    ax.legend(loc='lower right', frameon=False)
+    ax.set_title(test_title)
+    ax.annotate('Overshoot{:.2f}'.format(over_shoot_percent), xy=(peak_response_time, peak_response), arrowprops=dict(
+        facecolor='green', shrink=0.05))
+    ax.annotate('Settling_time{:.2f}'.format(settling_time), xy=(settling_time, target), arrowprops=dict(
+        facecolor='yellow', shrink=0.05))
+    ax.annotate('Rise_time{:.2f}'.format(rise_time), xy=(rise_time, 0), arrowprops=dict(facecolor='blue', shrink=0.05))
+    output_pdf_file.savefig(bbox_inches='tight', dpi=250)
+
+
+class TestPositionStepResponseInfo:
+    @pytest.mark.parametrize("sustain_time", [500])  # In milliseconds
+    @pytest.mark.parametrize("revolutions", [0.1])  # This is of motor revolutions
+    def test_position_step_response_info(self, mmw, device, output_pdf_file, revolutions, sustain_time):
+        """Execute a step position input on the slaves in CSP mode and evaluate the step info.
+
+        This test moves the drives in the position step input trajectory, generated by
+        motion master, in CSP profile mode. Records the demand and actual position, calculates the
+        overshoot percent, settling time, rise time.
+        """
+        device_ip = device['ip']
+        device_id = device['id']
+        device_address = device['address']
+        device_name = device['name']
+        device_position = device['position']
+        logger.info("Running on %s at position %s", device_name, device_position)
+
+        # Get the position controller encoder resolution
+        position_encoder_index = mmw.read_object(device_ip, device_id, 0x2012, 9)
+        if not mmw.is_encoder_enabled(device_ip, device_id, position_encoder_index):
+            pytest.fail("Position controller encoder is not enabled")
+
+        position_encoder_config_object = mmw.get_encoder_config_object(position_encoder_index)
+        resolution = mmw.read_object(device_ip, device_id, position_encoder_config_object, 3)
+        gear_ratio_factor = mmw.get_gear_ratio(device_ip, device_id)
+
+        # Disable control input FIR to evaluate raw response.
+        mmw.write_object(device_ip, device_id, 0x2027, 1, 0)
+
+        # Start from a known reference.
+        mmw.set_current_position(device_ip, device_id, 0)
+        zero_position = mmw.read_object(device_ip, device_id, 0x6064, 0)
+        target_position = zero_position + round(resolution * revolutions / gear_ratio_factor)
+
+        device_context = {
+            'device_ip': device_ip,
+            'device_id': device_id,
+            'device_address': device_address,
+            'device_name': device_name,
+            'device_position': device_position,
+            'target_position': target_position,
+            'zero_position': zero_position,
+        }
+
+        test_title = 'Test for position step response device address:{}, device position:{}, Target: {}, Sustain Time:{}'\
+            .format(device_address, device_position, target_position, sustain_time)
+
+        collection_topic = 'test_step_response_{}'.format(device_id)
+        try:
+            # Configure and enable CSP mode over HTTP API.
+            mmw.set_mode_of_operation(device_ip, device_id, mmw.CYCLIC_SYNC_POSITION_MODE)
+            mmw.set_device_state(device_ip, device_id, mmw.OPERATION_ENABLED)
+
+            # Collect actual and demand position. Include 0x607a fallback for environments
+            # where 0x60fc may not be available.
+            mmw.start_collection(collection_topic, device_ip, device_id, [(0x6064, 0), (0x60fc, 0), (0x607a, 0)], int(1e3))
+            time.sleep(0.1)
+
+            # Generate a step up and down over HTTP writes.
+            mmw.write_object(device_ip, device_id, 0x607A, 0, target_position)
+            time.sleep(sustain_time / 1000.0)
+            mmw.write_object(device_ip, device_id, 0x607A, 0, zero_position)
+            time.sleep(max(sustain_time / 2000.0, 0.2))
+
+            device_context['collected_data'] = _stop_and_retrieve_collection_data(mmw, collection_topic)
+        finally:
+            mmw.set_device_state(device_ip, device_id, mmw.SWITCH_ON_DISABLED)
+            mmw.write_object(device_ip, device_id, 0x2027, 1, 1)
+
+        t, y, yr = get_step_response_input_data(device_context, sustain_time, output_pdf_file)
+        rise_time, settling_time, over_shoot_percent, peak_response, peak_response_time = get_step_response_info(
+            t, y, yr)
+        plot_collected_data_step_info(device_context, test_title, t, y, yr, output_pdf_file, sustain_time,
+                                      rise_time, settling_time, over_shoot_percent, peak_response,
+                                      peak_response_time)

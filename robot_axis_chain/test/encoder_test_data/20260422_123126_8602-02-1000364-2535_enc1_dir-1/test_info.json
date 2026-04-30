@@ -1,0 +1,20 @@
+{
+  "device_name": "SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)",
+  "device_id": "8602-02-1000364-2535",
+  "encoder_index": 1,
+  "direction": -1,
+  "num_samples": 200,
+  "collection_start": "51022.079488",
+  "collection_end": "51030.420308",
+  "collection_duration_s": "8.341",
+  "timestamp": "20260422_123126",
+  "velocity_rpm": -20,
+  "mpc": 5,
+  "safe_rpm": 20,
+  "resolution": 524288,
+  "gear_ratio": 1,
+  "frame": "motor_shaft",
+  "n_outliers": 0,
+  "reg_11": 5,
+  "reg_12": 0
+}

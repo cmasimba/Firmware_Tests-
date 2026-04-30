@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8"/>
+    <title id="head-title">OP_mode_test_results.html</title>
+      <link href="assets/style.css" rel="stylesheet" type="text/css"/>
+  </head>
+  <body>
+    <h1 id="title">OP_mode_test_results.html</h1>
+    <p>Report generated on 17-Mar-2026 at 15:24:49 by <a href="https://pypi.python.org/pypi/pytest-html">pytest-html</a>
+        v4.1.1</p>
+    <div id="environment-header">
+      <h2>Environment</h2>
+    </div>
+    <table id="environment"></table>
+    <!-- TEMPLATES -->
+      <template id="template_environment_row">
+      <tr>
+        <td></td>
+        <td></td>
+      </tr>
+    </template>
+    <template id="template_results-table__body--empty">
+      <tbody class="results-table-row">
+        <tr id="not-found-message">
+          <td colspan="4">No results found. Check the filters.</th>
+        </tr>
+    </template>
+    <template id="template_results-table__tbody">
+      <tbody class="results-table-row">
+        <tr class="collapsible">
+        </tr>
+        <tr class="extras-row">
+          <td class="extra" colspan="4">
+            <div class="extraHTML"></div>
+            <div class="media">
+              <div class="media-container">
+                  <div class="media-container__nav--left"><</div>
+                  <div class="media-container__viewport">
+                    <img src="" />
+                    <video controls>
+                      <source src="" type="video/mp4">
+                    </video>
+                  </div>
+                  <div class="media-container__nav--right">></div>
+                </div>
+                <div class="media__name"></div>
+                <div class="media__counter"></div>
+            </div>
+            <div class="logwrapper">
+              <div class="logexpander"></div>
+              <div class="log"></div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </template>
+    <!-- END TEMPLATES -->
+    <div class="summary">
+      <div class="summary__data">
+        <h2>Summary</h2>
+        <div class="additional-summary prefix">
+        </div>
+        <p class="run-count">24 tests took 00:06:09.</p>
+        <p class="filter">(Un)check the boxes to filter the results.</p>
+        <div class="summary__reload">
+          <div class="summary__reload__button hidden" onclick="location.reload()">
+            <div>There are still tests running. <br />Reload this page to get the latest results!</div>
+          </div>
+        </div>
+        <div class="summary__spacer"></div>
+        <div class="controls">
+          <div class="filters">
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="failed" />
+            <span class="failed">10 Failed,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="passed" />
+            <span class="passed">14 Passed,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="skipped" disabled/>
+            <span class="skipped">0 Skipped,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="xfailed" disabled/>
+            <span class="xfailed">0 Expected failures,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="xpassed" disabled/>
+            <span class="xpassed">0 Unexpected passes,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="error" disabled/>
+            <span class="error">0 Errors,</span>
+            <input checked="true" class="filter" name="filter_checkbox" type="checkbox" data-test-result="rerun" disabled/>
+            <span class="rerun">0 Reruns</span>
+          </div>
+          <div class="collapse">
+            <button id="show_all_details">Show all details</button>&nbsp;/&nbsp;<button id="hide_all_details">Hide all details</button>
+          </div>
+        </div>
+      </div>
+      <div class="additional-summary summary">
+      </div>
+      <div class="additional-summary postfix">
+      </div>
+    </div>
+    <table id="results-table">
+      <thead id="results-table-head">
+        <tr>
+          <th class="sortable" data-column-type="result">Result</th>
+          <th class="sortable" data-column-type="testId">Test</th>
+          <th class="sortable" data-column-type="duration">Duration</th>
+          <th>Links</th>
+        </tr>
+      </thead>
+    </table>
+  </body>
+  <footer>
+    <div id="data-container" data-jsonblob="{&#34;environment&#34;: {&#34;Python&#34;: &#34;3.10.0&#34;, &#34;Platform&#34;: &#34;Linux-6.14.0-37-generic-x86_64-with-glibc2.41&#34;, &#34;Packages&#34;: {&#34;pytest&#34;: &#34;9.0.1&#34;, &#34;pluggy&#34;: &#34;1.6.0&#34;}, &#34;Plugins&#34;: {&#34;metadata&#34;: &#34;3.1.1&#34;, &#34;html&#34;: &#34;4.1.1&#34;}}, &#34;tests&#34;: {&#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pv_no_velocity_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-0.5]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pv_no_velocity_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-0.5]&#34;, &#34;duration&#34;: &#34;00:00:11&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pv_no_velocity_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-0.5]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:11&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:713: in test_pp_to_pv_no_velocity_spike\n    assert not spike, \\\nE   AssertionError: REGRESSION: Velocity spike 21.6% (8208.0) PP-&amp;gt;PV SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nE   assert not True\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a5d62f400&amp;gt;\n        data       = {&amp;#x27;606b:0&amp;#x27;: [13193, 12511, 29120, 32725, 57332, 66874, ...], &amp;#x27;606c:0&amp;#x27;: [451, 18849, 29398, 43589, 43651, 53467, ...], &amp;#x27;...0999732316, 0.0726471580001089, 0.12389405900012207, 0.1629836410002099, 0.21497696799997357, 0.2526589819999572, ...]}\n        dev        = 8208.0\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = &amp;lt;matplotlib.backends.backend_pdf.PdfPages object at 0x7d1a5d62ece0&amp;gt;\n        pct        = 21.6\n        self       = &amp;lt;test_dynamic_opmode.TestBumplessTransferRegression object at 0x7d1a5d5ebd30&amp;gt;\n        si         = np.int64(58)\n        spike      = True\n        sw_sec     = 3.068601608276367\n        t          = array([0.0337969 , 0.07264716, 0.12389406, 0.16298364, 0.21497697,\n       0.25265898, 0.30599949, 0.34819157, 0.390769...00571  , 5.85375241, 5.89563969,\n       5.94745699, 5.98527497, 6.02066543, 6.06864572, 6.10915975,\n       6.16144054])\n        target_velocity_factor = 0.5\n        tq         = array([22, 24, 27, 20, 11,  5,  9,  9, -1,  1,  8,  4, 29, 27, 21, 25, 17,\n       11, 10, 11, 22, 16, 26, 27, 21, 29, ... 27,  5,\n        3, 18, 17, 17,  6, 15, 30, 26,  6,  0, 24, 23, 13, 12, 12, 12, 25,\n       20, 13,  7, 20, 23, 16, 16])\n        tv_native  = 38000\n        tv_rpm     = 38\n        va         = array([  451, 18849, 29398, 43589, 43651, 53467, 65919, 78842, 74456,\n       80567, 77935, 71767, 73455, 73447, 74280,...41977, 33019, 29792, 41431, 40964, 38357, 39801,\n       34551, 40423, 45842, 36726, 36771, 41055, 40135, 32733, 35660])\n        vd         = array([13193, 12511, 29120, 32725, 57332, 66874, 73768, 73401, 83935,\n       84359, 79142, 83683, 76114, 77819, 79800,...38000, 38000, 38000, 38000, 38000, 38000, 38000,\n       38000, 38000, 38000, 38000, 38000, 38000, 38000, 38000, 38000])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[INFO] Pre-switch: vel_actual=71041, vel_demand=82614, torque=19\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:682 Pre-switch: vel_actual=71041, vel_demand=82614, torque=19\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pt_to_pv_bumpless_velocity[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pt_to_pv_bumpless_velocity[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:13&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pt_to_pv_bumpless_velocity[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:13&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[INFO] PT-&amp;gt;PV: spike=12.1%\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:768 PT-&amp;gt;PV: spike=12.1%\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_cyclic_to_csp_no_feedforward_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-cst]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_cyclic_to_csp_no_feedforward_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-cst]&#34;, &#34;duration&#34;: &#34;00:00:09&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_cyclic_to_csp_no_feedforward_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-cst]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:09&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[INFO] CST-&amp;gt;CSP: torque_jump=4.0, pos_diff=0.0000\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:819 CST-&amp;gt;CSP: torque_jump=4.0, pos_diff=0.0000\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_position_to_position_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition0]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_position_to_position_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition0]&#34;, &#34;duration&#34;: &#34;00:00:09&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_position_to_position_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition0]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:09&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_velocity_to_velocity_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition0]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_velocity_to_velocity_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition0]&#34;, &#34;duration&#34;: &#34;00:00:10&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_velocity_to_velocity_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition0]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:10&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_pv_bumpless_velocity[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_pv_bumpless_velocity[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:14&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_pv_bumpless_velocity[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:14&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:984: in test_csp_to_pv_bumpless_velocity\n    assert tok, &amp;#x27;Torque spike {:.1f} permil CSP-&amp;gt;PV {}&amp;#x27;.format(tj, d.label())\nE   AssertionError: Torque spike 142.0 permil CSP-&amp;gt;PV SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nE   assert np.False_\n        csp_stop   = &amp;lt;threading.Event object at 0x7d1a57c024a0&amp;gt;\n        csp_thread = &amp;lt;Thread(Thread-12 (_ramp), stopped daemon 137552047986368)&amp;gt;\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a57c02440&amp;gt;\n        data       = {&amp;#x27;606b:0&amp;#x27;: [5, 8485, 30626, 73837, 88365, 57250, ...], &amp;#x27;606c:0&amp;#x27;: [159, 17371, 25589, 62790, 22950, 4409, ...], &amp;#x27;6074:0...00054371, 0.08171783900070295, 0.13284564600053272, 0.1705819970002267, 0.22117671300020447, 0.25993488200037973, ...]}\n        dev        = 6922.0\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = &amp;lt;matplotlib.backends.backend_pdf.PdfPages object at 0x7d1a5d62ece0&amp;gt;\n        pct        = 8.98961038961039\n        self       = &amp;lt;test_dynamic_opmode.TestBumplessTransferRegression object at 0x7d1a5d62dcf0&amp;gt;\n        si         = np.int64(65)\n        spike      = False\n        sw_sec     = 3.0894854068756104\n        t          = array([0.04451457, 0.08171784, 0.13284565, 0.170582  , 0.22117671,\n       0.25993488, 0.30547356, 0.35341901, 0.392913...6002882,\n       5.8003294 , 5.86263265, 5.9080355 , 5.9593849 , 5.99840764,\n       6.03734084, 6.08257669, 6.12272222])\n        tj         = np.int64(142)\n        tok        = np.False_\n        tq         = array([  19,   16,   72,   14,   -1,  -53,   18,  -77,  181,   72,  -14,\n        -57, -105,  -12,   29,  -37,   67,   ...      27,   14,   29,    9,   12,   15,    3,   22,   15,   16,    8,\n          9,   21,   30,   15,    7,   12,   27])\n        va         = array([   159,  17371,  25589,  62790,  22950,   4409,  47800, -50899,\n        33945, 133406, 191867,  73147, 155681, ... 74028,  71788,  72404,  70078,  72615,  73242,\n        79861,  73751,  78913,  71098,  73123,  72288,  74924,  77889])\n        vd         = array([     5,   8485,  30626,  73837,  88365,  57250,   5822,  97622,\n       155706, -28496, -54061,  79352, 203141, ... 77000,  77000,  77000,  77000,  77000,  77000,\n        77000,  77000,  77000,  77000,  77000,  77000,  77000,  77000])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_csp_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_csp_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:11&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_csp_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:11&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1028: in test_pv_to_csp_bumpless\n    assert tok, &amp;#x27;Torque spike {:.1f} permil PV-&amp;gt;CSP {}&amp;#x27;.format(tj, d.label())\nE   AssertionError: Torque spike 91.0 permil PV-&amp;gt;CSP SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nE   assert np.False_\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a57c916c0&amp;gt;\n        data       = {&amp;#x27;6064:0&amp;#x27;: [1612477837, 1612516654, 1612549113, 1612588213, 1612621697, 1612661352, ...], &amp;#x27;606b:0&amp;#x27;: [77000, 77000, 770...00, 77000, ...], &amp;#x27;606c:0&amp;#x27;: [76472, 77180, 72280, 73861, 74391, 69319, ...], &amp;#x27;6074:0&amp;#x27;: [16, 24, 3, 12, 12, 6, ...], ...}\n        dev        = 77986.0\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = &amp;lt;matplotlib.backends.backend_pdf.PdfPages object at 0x7d1a5d62ece0&amp;gt;\n        pct        = 101.28051948051949\n        self       = &amp;lt;test_dynamic_opmode.TestBumplessTransferRegression object at 0x7d1a5d62e1a0&amp;gt;\n        si         = np.int64(50)\n        spike      = True\n        sw_sec     = 3.047656774520874\n        t          = array([0.04312496, 0.10046802, 0.16198772, 0.20707349, 0.26483666,\n       0.31701622, 0.37917279, 0.44044423, 0.518382...2209521, 3.88596182, 3.93273779,\n       3.98768939, 4.03427736, 4.09434908, 4.31019724, 4.59685267,\n       5.13019314])\n        tj         = np.int64(91)\n        tok        = np.False_\n        tq         = array([ 16,  24,   3,  12,  12,   6,   8,   6,   4,  12,  12,   6,  10,\n        15,   5,   2,  16,  14,  23,   9,   8,... 23, -68,\n         3,   1,   1,   1,   2,   0,   3,   2,   0,   0,   0,   2,   1,\n         1,   2,   1,   1,   1,   2])\n        va         = array([ 76472,  77180,  72280,  73861,  74391,  69319,  74239,  79480,\n        78305,  74178,  73679,  75084,  81688, ...  -759,    535,   1320,   1203,    230,   -400,   -697,\n          109,   -540,    406,   -762,    123,   -986,    -18])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_pp_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_pp_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:11&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_pp_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:11&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1072: in test_pv_to_pp_bumpless\n    assert not spike, &amp;#x27;Velocity spike {:.1f}% PV-&amp;gt;PP {}&amp;#x27;.format(pct, d.label())\nE   AssertionError: Velocity spike 15.1% PV-&amp;gt;PP SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nE   assert not True\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a552169e0&amp;gt;\n        data       = {&amp;#x27;6064:0&amp;#x27;: [1615080642, 1615126065, 1615158591, 1615234225, 1615280055, 1615321068, ...], &amp;#x27;606b:0&amp;#x27;: [77000, 77000, 770..., 77000, ...], &amp;#x27;606c:0&amp;#x27;: [75257, 77135, 77227, 76317, 78666, 80595, ...], &amp;#x27;6074:0&amp;#x27;: [18, 15, 32, 13, -1, -1, ...], ...}\n        dev        = 11602.0\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = &amp;lt;matplotlib.backends.backend_pdf.PdfPages object at 0x7d1a5d62ece0&amp;gt;\n        pct        = 15.067532467532468\n        self       = &amp;lt;test_dynamic_opmode.TestBumplessTransferRegression object at 0x7d1a5d62e650&amp;gt;\n        si         = np.int64(50)\n        spike      = True\n        sw_sec     = 3.0724520683288574\n        t          = array([0.04699511, 0.11157616, 0.22550017, 0.28310978, 0.34116233,\n       0.40392748, 0.46719357, 0.5339374 , 0.601042...4124125, 5.70834011,\n       5.76972385, 5.83496092, 5.88482439, 5.94825659, 6.01490488,\n       6.06332017, 6.13234173])\n        target_pos = 1721938011\n        tq         = array([18, 15, 32, 13, -1, -1,  6,  5, 20, 20, 26, 23, 13,  8, 21, 24,  4,\n        9, 23, 22, 10, 10,  5,  8, 18, 20, ...14, 11, 17, 24, 25, 16, 18, 20, 34, 30, 18,\n       16, 31, 27,  8,  2, 12, 10, 17, 27, 21,  8, 16,  2, 12, 23, 26, 34])\n        va         = array([ 75257,  77135,  77227,  76317,  78666,  80595,  76003,  77215,\n        85322,  77958,  77123,  75613,  75757, ... 70390,  71888,  70236,  76249,  73200,  75437,  71293,  71026,\n        74004,  75486,  75410,  80737,  88602,  78433])\n        vd         = array([77000, 77000, 77000, 77000, 77000, 77000, 77000, 77000, 77000,\n       77000, 77000, 77000, 77000, 77000, 77000,...78361, 82562, 84279,\n       80900, 73925, 76960, 77779, 82590, 83607, 84647, 75376, 71374,\n       69802, 71745, 74529])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_pt_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_pt_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:10&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_pt_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:10&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_cyclic_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-cst-csp]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_cyclic_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-cst-csp]&#34;, &#34;duration&#34;: &#34;00:00:11&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_cyclic_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-cst-csp]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:11&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1161: in test_csp_to_cyclic_bumpless\n    assert tok, &amp;#x27;Torque spike {:.1f} permil CSP-&amp;gt;{} {}&amp;#x27;.format(\nE   AssertionError: Torque spike 101.0 permil CSP-&amp;gt;CST SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nE   assert np.False_\n        csp_stop   = &amp;lt;threading.Event object at 0x7d1a5795ce20&amp;gt;\n        csp_thread = &amp;lt;Thread(Thread-21 (_ramp), stopped daemon 137551964796608)&amp;gt;\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a5795ce50&amp;gt;\n        data       = {&amp;#x27;6064:0&amp;#x27;: [1690753778, 1690755344, 1690772066, 1690789479, 1690821432, 1690875753, ...], &amp;#x27;606c:0&amp;#x27;: [7877, 53551, -220... 7, 154, 9, 52, 80, ...], &amp;#x27;60fc:0&amp;#x27;: [1690753770, 1690757672, 1690776469, 1690805051, 1690833857, 1690880060, ...], ...}\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = &amp;lt;matplotlib.backends.backend_pdf.PdfPages object at 0x7d1a5d62ece0&amp;gt;\n        self       = &amp;lt;test_dynamic_opmode.TestBumplessTransferRegression object at 0x7d1a5d62d720&amp;gt;\n        si         = np.int64(31)\n        source_mode = &amp;#x27;csp&amp;#x27;\n        sw_sec     = 2.0427963733673096\n        t          = array([0.04495466, 0.11461374, 0.19438274, 0.24899475, 0.31894645,\n       0.38557074, 0.43716417, 0.50085549, 0.561904...43, 3.57577549, 3.62528481, 3.6884539 , 3.74551337,\n       3.80434426, 3.87851043, 3.9335872 , 4.00394362, 4.09607339])\n        target_mode = &amp;#x27;cst&amp;#x27;\n        tj         = np.int64(101)\n        tok        = np.False_\n        tq         = array([   7,    7,  154,    9,   52,   80, -136,  -19,  -64,  171,  -89,\n        -13,  132,  -13,   93,  145,  -67,  1... 5,    5,    5,    5,    5,    5,    5,    5,    5,\n          5,    5,    5,    5,    5,    5,    5,    5,    5,    5])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pt_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pt_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:09&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pt_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:09&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_cst_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_cst_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:09&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pv_to_cst_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:09&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_torque_continuity_across_all_transitions[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_torque_continuity_across_all_transitions[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:01:06&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_torque_continuity_across_all_transitions[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:01:06&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[INFO] PP-&amp;gt;PV: tq_jump=3, enabled=True\n[INFO] PV-&amp;gt;PP: tq_jump=2, enabled=True\n[INFO] PP-&amp;gt;PT: tq_jump=1, enabled=True\n[INFO] PT-&amp;gt;PP: tq_jump=1, enabled=True\n[INFO] PV-&amp;gt;PT: tq_jump=1, enabled=True\n[INFO] PT-&amp;gt;PV: tq_jump=0, enabled=True\n[INFO] CSP-&amp;gt;CSV: tq_jump=1, enabled=True\n[INFO] CSV-&amp;gt;CSP: tq_jump=5, enabled=True\n[INFO] CSP-&amp;gt;CST: tq_jump=1, enabled=True\n[INFO] CST-&amp;gt;CSP: tq_jump=0, enabled=True\n[INFO] CSV-&amp;gt;CST: tq_jump=0, enabled=True\n[INFO] CST-&amp;gt;CSV: tq_jump=1, enabled=True\n[INFO] PP-&amp;gt;CSP: tq_jump=2, enabled=True\n[INFO] CSP-&amp;gt;PP: tq_jump=2, enabled=True\n[INFO] PV-&amp;gt;CSV: tq_jump=2, enabled=True\n[INFO] CSV-&amp;gt;PV: tq_jump=1, enabled=True\n[INFO] PV-&amp;gt;CSP: tq_jump=2, enabled=True\n[INFO] CSP-&amp;gt;PV: tq_jump=1, enabled=True\n[INFO] PV-&amp;gt;CST: tq_jump=2, enabled=True\n[INFO] CST-&amp;gt;PV: tq_jump=1, enabled=True\n[INFO] PT-&amp;gt;CST: tq_jump=0, enabled=True\n[INFO] CST-&amp;gt;PT: tq_jump=0, enabled=True\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PP-&amp;gt;PV: tq_jump=3, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PV-&amp;gt;PP: tq_jump=2, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PP-&amp;gt;PT: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PT-&amp;gt;PP: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PV-&amp;gt;PT: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PT-&amp;gt;PV: tq_jump=0, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSP-&amp;gt;CSV: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSV-&amp;gt;CSP: tq_jump=5, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSP-&amp;gt;CST: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CST-&amp;gt;CSP: tq_jump=0, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSV-&amp;gt;CST: tq_jump=0, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CST-&amp;gt;CSV: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PP-&amp;gt;CSP: tq_jump=2, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSP-&amp;gt;PP: tq_jump=2, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PV-&amp;gt;CSV: tq_jump=2, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSV-&amp;gt;PV: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PV-&amp;gt;CSP: tq_jump=2, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CSP-&amp;gt;PV: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PV-&amp;gt;CST: tq_jump=2, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CST-&amp;gt;PV: tq_jump=1, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 PT-&amp;gt;CST: tq_jump=0, enabled=True\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1290 CST-&amp;gt;PT: tq_jump=0, enabled=True\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_torque_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_torque_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:09&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_torque_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:09&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_velocity_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_velocity_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:12&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_velocity_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:12&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1436: in test_dynamic_velocity_control_mode\n    _analyze_velocity_transition(\n        control_mode = &amp;#x27;profile_torque&amp;#x27;\n        csp_stop   = None\n        csp_thread = None\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a578bb280&amp;gt;\n        data       = {&amp;#x27;606b:0&amp;#x27;: [0, 0, 0, 0, 0, 0, ...], &amp;#x27;606c:0&amp;#x27;: [611384, 632639, 645499, 667842, 685170, 694922, ...], &amp;#x27;6074:0&amp;#x27;: [30, 30...71000758384, 0.09004029800053104, 0.129660954999963, 0.1674839229999634, 0.21590844500042294, 0.2536903500003973, ...]}\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = None\n        prof_acc   = 38\n        revolutions = 550\n        self       = &amp;lt;test_dynamic_opmode.TestDynamicOpMode object at 0x7d1a5d62fac0&amp;gt;\n        sw_sec     = 4.034470319747925\n        target_torque = 30\n        torque_slope = 80\n        tv_native  = 77000\ntest_dynamic_opmode.py:601: in _analyze_velocity_transition\n    assert not spike, \\\nE   AssertionError: Velocity spike 78.0% profile_torque -&amp;gt; PV for SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3. Max dev 60075.0.\nE   assert not True\n        _          = np.True_\n        accel      = 38000\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a578bb280&amp;gt;\n        dev        = 60075.0\n        dj         = np.int64(757)\n        mode       = &amp;#x27;profile_torque&amp;#x27;\n        pct        = 78.01948051948052\n        pdf        = None\n        si         = np.int64(84)\n        spike      = True\n        spike_info = {&amp;#x27;max_value&amp;#x27;: np.int64(81130), &amp;#x27;spike_percent&amp;#x27;: 78.01948051948052}\n        switch_sec = 4.034470319747925\n        t_array    = array([0.03655107, 0.0900403 , 0.12966095, 0.16748392, 0.21590845,\n       0.25369035, 0.29979368, 0.34338446, 0.389664...74938  , 5.81988292,\n       5.85566318, 5.89214294, 5.94027358, 5.97789892, 6.02671546,\n       6.06624017, 6.10121941])\n        target_vel = 77000\n        tj         = np.int64(23)\n        torque_demand = array([30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,\n       30, 30, 30, 30, 30, 30, 30, 30, 30, ...28, 14, 12, 24, 20,  7,  9, 13,  8,  3, 18,  6,  3, 20, 11,\n       28, 14,  8, 15,  8, 11, 12, 11, 18, 16, 12, 14, 28])\n        vel_actual = array([611384, 632639, 645499, 667842, 685170, 694922, 705905, 720890,\n       732025, 747638, 754587, 759964, 776130, ...  56592,\n        61433,  55839,  56471,  62878,  63827,  65251,  68750,  70621,\n        74466,  73697,  69398,  81130])\n        vel_demand = array([    0,     0,     0,     0,     0,     0,     0,     0,     0,\n           0,     0,     0,     0,     0,     0,...       55941, 57498, 58865, 60574, 62055, 63878, 65360, 66765, 68512,\n       69879, 71702, 73145, 74512, 76449, 77000])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[WARNING] Velocity demand jump 757 for SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nWARNING  test_dynamic_opmode:test_dynamic_opmode.py:597 Velocity demand jump 757 for SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_position_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_position_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:17&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_position_control_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:17&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1485: in test_dynamic_position_control_mode\n    _analyze_position_transition(\n        control_mode = &amp;#x27;profile_torque&amp;#x27;\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a57916e90&amp;gt;\n        data       = {&amp;#x27;6062:0&amp;#x27;: [0, 0, 0, 0, 0, 0, ...], &amp;#x27;6064:0&amp;#x27;: [1864544425, 1866353560, 1867812277, 1869621678, 1871022185, 1872801975, ...], &amp;#x27;6074:0&amp;#x27;: [420, 446, 470, 489, 513, 533, ...], &amp;#x27;60fc:0&amp;#x27;: [0, 0, 0, 0, 0, 0, ...], ...}\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        max_spd    = 3255000\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = None\n        pa         = 550\n        pd_val     = 550\n        profile_acceleration_rpmps = 550\n        profile_deceleration_rpmps = 550\n        pv         = 2278\n        revolutions = 100\n        self       = &amp;lt;test_dynamic_opmode.TestDynamicOpMode object at 0x7d1a5d62ff40&amp;gt;\n        sw_sec     = 6.0587804317474365\n        target_pos = 2092173681\n        target_torque = 550\n        torque_slope = 400\n        velocity_scale = 0.7\ntest_dynamic_opmode.py:627: in _analyze_position_transition\n    assert ok, &amp;#x27;Position discontinuity {:.3f} rev {} -&amp;gt; PP for {}.{}&amp;#x27;.format(\nE   AssertionError: Position discontinuity 3.229 rev profile_torque -&amp;gt; PP for SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3.\nE   assert np.False_\n        actual_pos = array([1864544425, 1866353560, 1867812277, 1869621678, 1871022185,\n       1872801975, 1874202867, 1876069807, 18774706...9423004, 2089757132,\n       2090145325, 2090377118, 2090637392, 2090831063, 2091087434,\n       2091299372, 2091430736])\n        bug        = &amp;#x27;&amp;#x27;\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a57916e90&amp;gt;\n        demand_internal = array([         0,          0,          0,          0,          0,\n                0,          0,          0,         ...9501349, 2089825680,\n       2090225556, 2090444353, 2090695801, 2090882081, 2091152244,\n       2091340571, 2091466031])\n        demand_torque = array([ 420,  446,  470,  489,  513,  533,  550,  550,  550,  550,  550,\n        550,  550,  550,  550,  550,  550,  5...8,   23,   17,\n         19,   25,   13,   18,   21,    9,   15,   12,   16,   18,   18,\n         16,   14,   10,   17])\n        diff       = np.float64(3.2289257049560547)\n        is_regression = False\n        mode       = &amp;#x27;profile_torque&amp;#x27;\n        ok         = np.False_\n        pdf        = None\n        prefix     = &amp;#x27;Position&amp;#x27;\n        resolution = 524288\n        si         = np.int64(103)\n        switch_sec = 6.0587804317474365\n        t_array    = array([ 0.05865294,  0.11036999,  0.17233929,  0.21951591,  0.28050178,\n        0.32937026,  0.39290606,  0.44162419, ... 11.70925834,\n       11.77041432, 11.83379197, 11.88658032, 11.96001295, 12.0316045 ,\n       12.07856972, 12.1332833 ])\n        target_pos = 2092173681\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_switch_from_cyclic_to_profile_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_switch_from_cyclic_to_profile_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:30&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_switch_from_cyclic_to_profile_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:30&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_switch_to_homing_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_switch_to_homing_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:33&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_switch_to_homing_mode[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:33&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1587: in test_dynamic_switch_to_homing_mode\n    raise RuntimeWarning(&amp;quot;Drive didn&amp;#x27;t reach target in PP mode&amp;quot;)\nE   RuntimeWarning: Drive didn&amp;#x27;t reach target in PP mode\n        HOMING_METHOD = 37\n        MASK       = 111\n        OP_EN_MASK = 39\n        TGT_TORQUE = 5\n        TIMEOUT    = 30\n        TQ_OFFSET  = 5\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a552b7730&amp;gt;\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        enc_cfg    = 8464\n        enc_idx    = 1\n        gear       = 1\n        home_offset = 0\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        resolution = 524288\n        revs       = 4\n        self       = &amp;lt;test_dynamic_opmode.TestDynamicOpMode object at 0x7d1a5d658880&amp;gt;\n        target     = 2106887069\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Running homing switch test on SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1566 Running homing switch test on SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_opmode_check_all_combinations[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_opmode_check_all_combinations[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&#34;, &#34;duration&#34;: &#34;00:00:22&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestDynamicOpMode::test_dynamic_opmode_check_all_combinations[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:22&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:1706: in test_dynamic_opmode_check_all_combinations\n    pytest.fail(&amp;quot;Non-dynamic {}-&amp;gt;{}  unexpectedly succeeded.&amp;quot;.format(\nE   Failed: Non-dynamic -3-&amp;gt;8  unexpectedly succeeded.\n        _          = None\n        all_modes  = [-3, -2, -1, 1, 3, 4, ...]\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a5c553be0&amp;gt;\n        deadline   = 1773757435.6852598\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        dynamic_modes = {1, 3, 4, 6, 8, 9, ...}\n        enc_cfg    = 8464\n        enc_type   = 4\n        exc        = False\n        gr         = 1\n        is_dyn     = False\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        motor_idx  = 1\n        self       = &amp;lt;test_dynamic_opmode.TestDynamicOpMode object at 0x7d1a5d658d00&amp;gt;\n        src        = -3\n        tgt        = 8\n        warn_desc  = &amp;#x27;CtrlCyEx&amp;#x27;\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Testing all opmode combinations on SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:1649 Testing all opmode combinations on SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pv_no_velocity_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-1.0]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Failed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pv_no_velocity_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-1.0]&#34;, &#34;duration&#34;: &#34;00:00:12&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Failed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_pp_to_pv_no_velocity_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-1.0]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:12&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;test_dynamic_opmode.py:713: in test_pp_to_pv_no_velocity_spike\n    assert not spike, \\\nE   AssertionError: REGRESSION: Velocity spike 29.1% (22394.0) PP-&amp;gt;PV SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nE   assert not True\n        d          = &amp;lt;test_dynamic_opmode._Dev object at 0x7d1a552b5f60&amp;gt;\n        data       = {&amp;#x27;606b:0&amp;#x27;: [-11825, -22169, -26089, -39255, -45555, -67898, ...], &amp;#x27;606c:0&amp;#x27;: [-2707, -11214, -28094, -37377, -44287, -5...37999848125, 0.08238045500002045, 0.1315402259997427, 0.165540023000176, 0.20276438099972438, 0.2563577310002074, ...]}\n        dev        = 22394.0\n        device     = {&amp;#x27;address&amp;#x27;: 2306415966, &amp;#x27;hardware_id&amp;#x27;: &amp;#x27;8604&amp;#x27;, &amp;#x27;hardware_version&amp;#x27;: &amp;#x27;02&amp;#x27;, &amp;#x27;id&amp;#x27;: &amp;#x27;8602-02-1000364-2535&amp;#x27;, ...}\n        mmw        = &amp;lt;motion_master_wrapper.MotionMasterWrapper object at 0x7d1a5f7d7070&amp;gt;\n        output_pdf_file = &amp;lt;matplotlib.backends.backend_pdf.PdfPages object at 0x7d1a552b7610&amp;gt;\n        pct        = 29.083116883116883\n        self       = &amp;lt;test_dynamic_opmode.TestBumplessTransferRegression object at 0x7d1a5d62c1f0&amp;gt;\n        si         = np.int64(61)\n        spike      = True\n        sw_sec     = 3.0547921657562256\n        t          = array([0.04648784, 0.08238046, 0.13154023, 0.16554002, 0.20276438,\n       0.25635773, 0.29639904, 0.34964249, 0.387666...9323057, 5.82866278, 5.88198857,\n       5.91852343, 5.97468381, 6.01156133, 6.06284359, 6.10447547,\n       6.13926524])\n        target_velocity_factor = 1.0\n        tq         = array([ -9, -24, -13, -17, -12,  -4, -11, -24,  -8, -16, -15, -17, -28,\n        -6,  -2, -16, -12, -12, -13, -32, -20,... 28,  19,  10,  10,  28,  26,  27,\n        29,  26,  16,  13,  16,   8,  12,  11,  14,  23,  11,  24,  13,\n        18])\n        tv_native  = 77000\n        tv_rpm     = 77\n        va         = array([ -2707, -11214, -28094, -37377, -44287, -53108, -58195, -78104,\n       -79576, -70525, -78272, -68995, -84218, ...  84973,  71735,\n        77300,  79303,  74496,  69929,  76798,  75150,  76607,  79503,\n        74158,  76308,  78012])\n        vd         = array([-11825, -22169, -26089, -39255, -45555, -67898, -79774, -78814,\n       -74318, -83170, -79615, -80699, -72797, ...  77000,  77000,\n        77000,  77000,  77000,  77000,  77000,  77000,  77000,  77000,\n        77000,  77000,  77000])\n\n---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[INFO] Pre-switch: vel_actual=-77280, vel_demand=-81568, torque=-3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:682 Pre-switch: vel_actual=-77280, vel_demand=-81568, torque=-3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_cyclic_to_csp_no_feedforward_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-csv]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_cyclic_to_csp_no_feedforward_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-csv]&#34;, &#34;duration&#34;: &#34;00:00:10&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_cyclic_to_csp_no_feedforward_spike[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-csv]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:10&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n[INFO] CSV-&amp;gt;CSP: torque_jump=3.0, pos_diff=0.0000\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:819 CSV-&amp;gt;CSP: torque_jump=3.0, pos_diff=0.0000\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_position_to_position_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition1]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_position_to_position_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition1]&#34;, &#34;duration&#34;: &#34;00:00:10&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_position_to_position_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition1]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:10&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_velocity_to_velocity_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition1]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_velocity_to_velocity_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition1]&#34;, &#34;duration&#34;: &#34;00:00:11&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_velocity_to_velocity_no_reinit_transient[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-transition1]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:11&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}], &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_cyclic_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-csv-csp]&#34;: [{&#34;extras&#34;: [], &#34;result&#34;: &#34;Passed&#34;, &#34;testId&#34;: &#34;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_cyclic_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-csv-csp]&#34;, &#34;duration&#34;: &#34;00:00:11&#34;, &#34;resultsTableRow&#34;: [&#34;&lt;td class=\&#34;col-result\&#34;&gt;Passed&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-testId\&#34;&gt;robot_axis_chain/test/test_dynamic_opmode.py::TestBumplessTransferRegression::test_csp_to_cyclic_bumpless[pos3-SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM)-csv-csp]&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-duration\&#34;&gt;00:00:11&lt;/td&gt;&#34;, &#34;&lt;td class=\&#34;col-links\&#34;&gt;&lt;/td&gt;&#34;], &#34;log&#34;: &#34;---------------------------- Captured stderr setup -----------------------------\n[INFO] Motion Master version: 5.1.0\n\n------------------------------ Captured log setup ------------------------------\nINFO     root:conftest.py:523 Motion Master version: 5.1.0\n\n----------------------------- Captured stderr call -----------------------------\n[INFO] Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n------------------------------ Captured log call -------------------------------\nINFO     test_dynamic_opmode:test_dynamic_opmode.py:248 Setting up SOMANET Circulo 7 Safe Motion (CR7-48-24-ECANSM) at pos 3\n\n--------------------------- Captured stderr teardown ---------------------------\n[INFO] OD restored for device 8602-02-1000364-2535\n\n---------------------------- Captured log teardown -----------------------------\nINFO     conftest:conftest.py:630 OD restored for device 8602-02-1000364-2535&#34;}]}, &#34;renderCollapsed&#34;: [&#34;passed&#34;], &#34;initialSort&#34;: &#34;result&#34;, &#34;title&#34;: &#34;OP_mode_test_results.html&#34;}"></div>
+    <script>
+      (function(){function r(e,n,t){function o(i,f){if(!n[i]){if(!e[i]){var c="function"==typeof require&&require;if(!f&&c)return c(i,!0);if(u)return u(i,!0);var a=new Error("Cannot find module '"+i+"'");throw a.code="MODULE_NOT_FOUND",a}var p=n[i]={exports:{}};e[i][0].call(p.exports,function(r){var n=e[i][1][r];return o(n||r)},p,p.exports,r,e,n,t)}return n[i].exports}for(var u="function"==typeof require&&require,i=0;i<t.length;i++)o(t[i]);return o}return r})()({1:[function(require,module,exports){
+const { getCollapsedCategory, setCollapsedIds } = require('./storage.js')
+
+class DataManager {
+    setManager(data) {
+        const collapsedCategories = [...getCollapsedCategory(data.renderCollapsed)]
+        const collapsedIds = []
+        const tests = Object.values(data.tests).flat().map((test, index) => {
+            const collapsed = collapsedCategories.includes(test.result.toLowerCase())
+            const id = `test_${index}`
+            if (collapsed) {
+                collapsedIds.push(id)
+            }
+            return {
+                ...test,
+                id,
+                collapsed,
+            }
+        })
+        const dataBlob = { ...data, tests }
+        this.data = { ...dataBlob }
+        this.renderData = { ...dataBlob }
+        setCollapsedIds(collapsedIds)
+    }
+
+    get allData() {
+        return { ...this.data }
+    }
+
+    resetRender() {
+        this.renderData = { ...this.data }
+    }
+
+    setRender(data) {
+        this.renderData.tests = [...data]
+    }
+
+    toggleCollapsedItem(id) {
+        this.renderData.tests = this.renderData.tests.map((test) =>
+            test.id === id ? { ...test, collapsed: !test.collapsed } : test,
+        )
+    }
+
+    set allCollapsed(collapsed) {
+        this.renderData = { ...this.renderData, tests: [...this.renderData.tests.map((test) => (
+            { ...test, collapsed }
+        ))] }
+    }
+
+    get testSubset() {
+        return [...this.renderData.tests]
+    }
+
+    get environment() {
+        return this.renderData.environment
+    }
+
+    get initialSort() {
+        return this.data.initialSort
+    }
+}
+
+module.exports = {
+    manager: new DataManager(),
+}
+
+},{"./storage.js":8}],2:[function(require,module,exports){
+const mediaViewer = require('./mediaviewer.js')
+const templateEnvRow = document.getElementById('template_environment_row')
+const templateResult = document.getElementById('template_results-table__tbody')
+
+function htmlToElements(html) {
+    const temp = document.createElement('template')
+    temp.innerHTML = html
+    return temp.content.childNodes
+}
+
+const find = (selector, elem) => {
+    if (!elem) {
+        elem = document
+    }
+    return elem.querySelector(selector)
+}
+
+const findAll = (selector, elem) => {
+    if (!elem) {
+        elem = document
+    }
+    return [...elem.querySelectorAll(selector)]
+}
+
+const dom = {
+    getStaticRow: (key, value) => {
+        const envRow = templateEnvRow.content.cloneNode(true)
+        const isObj = typeof value === 'object' && value !== null
+        const values = isObj ? Object.keys(value).map((k) => `${k}: ${value[k]}`) : null
+
+        const valuesElement = htmlToElements(
+            values ? `<ul>${values.map((val) => `<li>${val}</li>`).join('')}<ul>` : `<div>${value}</div>`)[0]
+        const td = findAll('td', envRow)
+        td[0].textContent = key
+        td[1].appendChild(valuesElement)
+
+        return envRow
+    },
+    getResultTBody: ({ testId, id, log, extras, resultsTableRow, tableHtml, result, collapsed }) => {
+        const resultBody = templateResult.content.cloneNode(true)
+        resultBody.querySelector('tbody').classList.add(result.toLowerCase())
+        resultBody.querySelector('tbody').id = testId
+        resultBody.querySelector('.collapsible').dataset.id = id
+
+        resultsTableRow.forEach((html) => {
+            const t = document.createElement('template')
+            t.innerHTML = html
+            resultBody.querySelector('.collapsible').appendChild(t.content)
+        })
+
+        if (log) {
+            // Wrap lines starting with "E" with span.error to color those lines red
+            const wrappedLog = log.replace(/^E.*$/gm, (match) => `<span class="error">${match}</span>`)
+            resultBody.querySelector('.log').innerHTML = wrappedLog
+        } else {
+            resultBody.querySelector('.log').remove()
+        }
+
+        if (collapsed) {
+            resultBody.querySelector('.collapsible > td')?.classList.add('collapsed')
+            resultBody.querySelector('.extras-row').classList.add('hidden')
+        } else {
+            resultBody.querySelector('.collapsible > td')?.classList.remove('collapsed')
+        }
+
+        const media = []
+        extras?.forEach(({ name, format_type, content }) => {
+            if (['image', 'video'].includes(format_type)) {
+                media.push({ path: content, name, format_type })
+            }
+
+            if (format_type === 'html') {
+                resultBody.querySelector('.extraHTML').insertAdjacentHTML('beforeend', `<div>${content}</div>`)
+            }
+        })
+        mediaViewer.setup(resultBody, media)
+
+        // Add custom html from the pytest_html_results_table_html hook
+        tableHtml?.forEach((item) => {
+            resultBody.querySelector('td[class="extra"]').insertAdjacentHTML('beforeend', item)
+        })
+
+        return resultBody
+    },
+}
+
+module.exports = {
+    dom,
+    htmlToElements,
+    find,
+    findAll,
+}
+
+},{"./mediaviewer.js":6}],3:[function(require,module,exports){
+const { manager } = require('./datamanager.js')
+const { doSort } = require('./sort.js')
+const storageModule = require('./storage.js')
+
+const getFilteredSubSet = (filter) =>
+    manager.allData.tests.filter(({ result }) => filter.includes(result.toLowerCase()))
+
+const doInitFilter = () => {
+    const currentFilter = storageModule.getVisible()
+    const filteredSubset = getFilteredSubSet(currentFilter)
+    manager.setRender(filteredSubset)
+}
+
+const doFilter = (type, show) => {
+    if (show) {
+        storageModule.showCategory(type)
+    } else {
+        storageModule.hideCategory(type)
+    }
+
+    const currentFilter = storageModule.getVisible()
+    const filteredSubset = getFilteredSubSet(currentFilter)
+    manager.setRender(filteredSubset)
+
+    const sortColumn = storageModule.getSort()
+    doSort(sortColumn, true)
+}
+
+module.exports = {
+    doFilter,
+    doInitFilter,
+}
+
+},{"./datamanager.js":1,"./sort.js":7,"./storage.js":8}],4:[function(require,module,exports){
+const { redraw, bindEvents, renderStatic } = require('./main.js')
+const { doInitFilter } = require('./filter.js')
+const { doInitSort } = require('./sort.js')
+const { manager } = require('./datamanager.js')
+const data = JSON.parse(document.getElementById('data-container').dataset.jsonblob)
+
+function init() {
+    manager.setManager(data)
+    doInitFilter()
+    doInitSort()
+    renderStatic()
+    redraw()
+    bindEvents()
+}
+
+init()
+
+},{"./datamanager.js":1,"./filter.js":3,"./main.js":5,"./sort.js":7}],5:[function(require,module,exports){
+const { dom, find, findAll } = require('./dom.js')
+const { manager } = require('./datamanager.js')
+const { doSort } = require('./sort.js')
+const { doFilter } = require('./filter.js')
+const {
+    getVisible,
+    getCollapsedIds,
+    setCollapsedIds,
+    getSort,
+    getSortDirection,
+    possibleFilters,
+} = require('./storage.js')
+
+const removeChildren = (node) => {
+    while (node.firstChild) {
+        node.removeChild(node.firstChild)
+    }
+}
+
+const renderStatic = () => {
+    const renderEnvironmentTable = () => {
+        const environment = manager.environment
+        const rows = Object.keys(environment).map((key) => dom.getStaticRow(key, environment[key]))
+        const table = document.getElementById('environment')
+        removeChildren(table)
+        rows.forEach((row) => table.appendChild(row))
+    }
+    renderEnvironmentTable()
+}
+
+const addItemToggleListener = (elem) => {
+    elem.addEventListener('click', ({ target }) => {
+        const id = target.parentElement.dataset.id
+        manager.toggleCollapsedItem(id)
+
+        const collapsedIds = getCollapsedIds()
+        if (collapsedIds.includes(id)) {
+            const updated = collapsedIds.filter((item) => item !== id)
+            setCollapsedIds(updated)
+        } else {
+            collapsedIds.push(id)
+            setCollapsedIds(collapsedIds)
+        }
+        redraw()
+    })
+}
+
+const renderContent = (tests) => {
+    const sortAttr = getSort(manager.initialSort)
+    const sortAsc = JSON.parse(getSortDirection())
+    const rows = tests.map(dom.getResultTBody)
+    const table = document.getElementById('results-table')
+    const tableHeader = document.getElementById('results-table-head')
+
+    const newTable = document.createElement('table')
+    newTable.id = 'results-table'
+
+    // remove all sorting classes and set the relevant
+    findAll('.sortable', tableHeader).forEach((elem) => elem.classList.remove('asc', 'desc'))
+    tableHeader.querySelector(`.sortable[data-column-type="${sortAttr}"]`)?.classList.add(sortAsc ? 'desc' : 'asc')
+    newTable.appendChild(tableHeader)
+
+    if (!rows.length) {
+        const emptyTable = document.getElementById('template_results-table__body--empty').content.cloneNode(true)
+        newTable.appendChild(emptyTable)
+    } else {
+        rows.forEach((row) => {
+            if (!!row) {
+                findAll('.collapsible td:not(.col-links', row).forEach(addItemToggleListener)
+                find('.logexpander', row).addEventListener('click',
+                    (evt) => evt.target.parentNode.classList.toggle('expanded'),
+                )
+                newTable.appendChild(row)
+            }
+        })
+    }
+
+    table.replaceWith(newTable)
+}
+
+const renderDerived = () => {
+    const currentFilter = getVisible()
+    possibleFilters.forEach((result) => {
+        const input = document.querySelector(`input[data-test-result="${result}"]`)
+        input.checked = currentFilter.includes(result)
+    })
+}
+
+const bindEvents = () => {
+    const filterColumn = (evt) => {
+        const { target: element } = evt
+        const { testResult } = element.dataset
+
+        doFilter(testResult, element.checked)
+        const collapsedIds = getCollapsedIds()
+        const updated = manager.renderData.tests.map((test) => {
+            return {
+                ...test,
+                collapsed: collapsedIds.includes(test.id),
+            }
+        })
+        manager.setRender(updated)
+        redraw()
+    }
+
+    const header = document.getElementById('environment-header')
+    header.addEventListener('click', () => {
+        const table = document.getElementById('environment')
+        table.classList.toggle('hidden')
+        header.classList.toggle('collapsed')
+    })
+
+    findAll('input[name="filter_checkbox"]').forEach((elem) => {
+        elem.addEventListener('click', filterColumn)
+    })
+
+    findAll('.sortable').forEach((elem) => {
+        elem.addEventListener('click', (evt) => {
+            const { target: element } = evt
+            const { columnType } = element.dataset
+            doSort(columnType)
+            redraw()
+        })
+    })
+
+    document.getElementById('show_all_details').addEventListener('click', () => {
+        manager.allCollapsed = false
+        setCollapsedIds([])
+        redraw()
+    })
+    document.getElementById('hide_all_details').addEventListener('click', () => {
+        manager.allCollapsed = true
+        const allIds = manager.renderData.tests.map((test) => test.id)
+        setCollapsedIds(allIds)
+        redraw()
+    })
+}
+
+const redraw = () => {
+    const { testSubset } = manager
+
+    renderContent(testSubset)
+    renderDerived()
+}
+
+module.exports = {
+    redraw,
+    bindEvents,
+    renderStatic,
+}
+
+},{"./datamanager.js":1,"./dom.js":2,"./filter.js":3,"./sort.js":7,"./storage.js":8}],6:[function(require,module,exports){
+class MediaViewer {
+    constructor(assets) {
+        this.assets = assets
+        this.index = 0
+    }
+
+    nextActive() {
+        this.index = this.index === this.assets.length - 1 ? 0 : this.index + 1
+        return [this.activeFile, this.index]
+    }
+
+    prevActive() {
+        this.index = this.index === 0 ? this.assets.length - 1 : this.index -1
+        return [this.activeFile, this.index]
+    }
+
+    get currentIndex() {
+        return this.index
+    }
+
+    get activeFile() {
+        return this.assets[this.index]
+    }
+}
+
+
+const setup = (resultBody, assets) => {
+    if (!assets.length) {
+        resultBody.querySelector('.media').classList.add('hidden')
+        return
+    }
+
+    const mediaViewer = new MediaViewer(assets)
+    const container = resultBody.querySelector('.media-container')
+    const leftArrow = resultBody.querySelector('.media-container__nav--left')
+    const rightArrow = resultBody.querySelector('.media-container__nav--right')
+    const mediaName = resultBody.querySelector('.media__name')
+    const counter = resultBody.querySelector('.media__counter')
+    const imageEl = resultBody.querySelector('img')
+    const sourceEl = resultBody.querySelector('source')
+    const videoEl = resultBody.querySelector('video')
+
+    const setImg = (media, index) => {
+        if (media?.format_type === 'image') {
+            imageEl.src = media.path
+
+            imageEl.classList.remove('hidden')
+            videoEl.classList.add('hidden')
+        } else if (media?.format_type === 'video') {
+            sourceEl.src = media.path
+
+            videoEl.classList.remove('hidden')
+            imageEl.classList.add('hidden')
+        }
+
+        mediaName.innerText = media?.name
+        counter.innerText = `${index + 1} / ${assets.length}`
+    }
+    setImg(mediaViewer.activeFile, mediaViewer.currentIndex)
+
+    const moveLeft = () => {
+        const [media, index] = mediaViewer.prevActive()
+        setImg(media, index)
+    }
+    const doRight = () => {
+        const [media, index] = mediaViewer.nextActive()
+        setImg(media, index)
+    }
+    const openImg = () => {
+        window.open(mediaViewer.activeFile.path, '_blank')
+    }
+    if (assets.length === 1) {
+        container.classList.add('media-container--fullscreen')
+    } else {
+        leftArrow.addEventListener('click', moveLeft)
+        rightArrow.addEventListener('click', doRight)
+    }
+    imageEl.addEventListener('click', openImg)
+}
+
+module.exports = {
+    setup,
+}
+
+},{}],7:[function(require,module,exports){
+const { manager } = require('./datamanager.js')
+const storageModule = require('./storage.js')
+
+const genericSort = (list, key, ascending, customOrder) => {
+    let sorted
+    if (customOrder) {
+        sorted = list.sort((a, b) => {
+            const aValue = a.result.toLowerCase()
+            const bValue = b.result.toLowerCase()
+
+            const aIndex = customOrder.findIndex((item) => item.toLowerCase() === aValue)
+            const bIndex = customOrder.findIndex((item) => item.toLowerCase() === bValue)
+
+            // Compare the indices to determine the sort order
+            return aIndex - bIndex
+        })
+    } else {
+        sorted = list.sort((a, b) => a[key] === b[key] ? 0 : a[key] > b[key] ? 1 : -1)
+    }
+
+    if (ascending) {
+        sorted.reverse()
+    }
+    return sorted
+}
+
+const durationSort = (list, ascending) => {
+    const parseDuration = (duration) => {
+        if (duration.includes(':')) {
+            // If it's in the format "HH:mm:ss"
+            const [hours, minutes, seconds] = duration.split(':').map(Number)
+            return (hours * 3600 + minutes * 60 + seconds) * 1000
+        } else {
+            // If it's in the format "nnn ms"
+            return parseInt(duration)
+        }
+    }
+    const sorted = list.sort((a, b) => parseDuration(a['duration']) - parseDuration(b['duration']))
+    if (ascending) {
+        sorted.reverse()
+    }
+    return sorted
+}
+
+const doInitSort = () => {
+    const type = storageModule.getSort(manager.initialSort)
+    const ascending = storageModule.getSortDirection()
+    const list = manager.testSubset
+    const initialOrder = ['Error', 'Failed', 'Rerun', 'XFailed', 'XPassed', 'Skipped', 'Passed']
+
+    storageModule.setSort(type)
+    storageModule.setSortDirection(ascending)
+
+    if (type?.toLowerCase() === 'original') {
+        manager.setRender(list)
+    } else {
+        let sortedList
+        switch (type) {
+        case 'duration':
+            sortedList = durationSort(list, ascending)
+            break
+        case 'result':
+            sortedList = genericSort(list, type, ascending, initialOrder)
+            break
+        default:
+            sortedList = genericSort(list, type, ascending)
+            break
+        }
+        manager.setRender(sortedList)
+    }
+}
+
+const doSort = (type, skipDirection) => {
+    const newSortType = storageModule.getSort(manager.initialSort) !== type
+    const currentAsc = storageModule.getSortDirection()
+    let ascending
+    if (skipDirection) {
+        ascending = currentAsc
+    } else {
+        ascending = newSortType ? false : !currentAsc
+    }
+    storageModule.setSort(type)
+    storageModule.setSortDirection(ascending)
+
+    const list = manager.testSubset
+    const sortedList = type === 'duration' ? durationSort(list, ascending) : genericSort(list, type, ascending)
+    manager.setRender(sortedList)
+}
+
+module.exports = {
+    doInitSort,
+    doSort,
+}
+
+},{"./datamanager.js":1,"./storage.js":8}],8:[function(require,module,exports){
+const possibleFilters = [
+    'passed',
+    'skipped',
+    'failed',
+    'error',
+    'xfailed',
+    'xpassed',
+    'rerun',
+]
+
+const getVisible = () => {
+    const url = new URL(window.location.href)
+    const settings = new URLSearchParams(url.search).get('visible')
+    const lower = (item) => {
+        const lowerItem = item.toLowerCase()
+        if (possibleFilters.includes(lowerItem)) {
+            return lowerItem
+        }
+        return null
+    }
+    return settings === null ?
+        possibleFilters :
+        [...new Set(settings?.split(',').map(lower).filter((item) => item))]
+}
+
+const hideCategory = (categoryToHide) => {
+    const url = new URL(window.location.href)
+    const visibleParams = new URLSearchParams(url.search).get('visible')
+    const currentVisible = visibleParams ? visibleParams.split(',') : [...possibleFilters]
+    const settings = [...new Set(currentVisible)].filter((f) => f !== categoryToHide).join(',')
+
+    url.searchParams.set('visible', settings)
+    window.history.pushState({}, null, unescape(url.href))
+}
+
+const showCategory = (categoryToShow) => {
+    if (typeof window === 'undefined') {
+        return
+    }
+    const url = new URL(window.location.href)
+    const currentVisible = new URLSearchParams(url.search).get('visible')?.split(',').filter(Boolean) ||
+        [...possibleFilters]
+    const settings = [...new Set([categoryToShow, ...currentVisible])]
+    const noFilter = possibleFilters.length === settings.length || !settings.length
+
+    noFilter ? url.searchParams.delete('visible') : url.searchParams.set('visible', settings.join(','))
+    window.history.pushState({}, null, unescape(url.href))
+}
+
+const getSort = (initialSort) => {
+    const url = new URL(window.location.href)
+    let sort = new URLSearchParams(url.search).get('sort')
+    if (!sort) {
+        sort = initialSort || 'result'
+    }
+    return sort
+}
+
+const setSort = (type) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('sort', type)
+    window.history.pushState({}, null, unescape(url.href))
+}
+
+const getCollapsedCategory = (renderCollapsed) => {
+    let categories
+    if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href)
+        const collapsedItems = new URLSearchParams(url.search).get('collapsed')
+        switch (true) {
+        case !renderCollapsed && collapsedItems === null:
+            categories = ['passed']
+            break
+        case collapsedItems?.length === 0 || /^["']{2}$/.test(collapsedItems):
+            categories = []
+            break
+        case /^all$/.test(collapsedItems) || collapsedItems === null && /^all$/.test(renderCollapsed):
+            categories = [...possibleFilters]
+            break
+        default:
+            categories = collapsedItems?.split(',').map((item) => item.toLowerCase()) || renderCollapsed
+            break
+        }
+    } else {
+        categories = []
+    }
+    return categories
+}
+
+const getSortDirection = () => JSON.parse(sessionStorage.getItem('sortAsc')) || false
+const setSortDirection = (ascending) => sessionStorage.setItem('sortAsc', ascending)
+
+const getCollapsedIds = () => JSON.parse(sessionStorage.getItem('collapsedIds')) || []
+const setCollapsedIds = (list) => sessionStorage.setItem('collapsedIds', JSON.stringify(list))
+
+module.exports = {
+    getVisible,
+    hideCategory,
+    showCategory,
+    getCollapsedIds,
+    setCollapsedIds,
+    getSort,
+    setSort,
+    getSortDirection,
+    setSortDirection,
+    getCollapsedCategory,
+    possibleFilters,
+}
+
+},{}]},{},[4]);
+    </script>
+  </footer>
+</html>
